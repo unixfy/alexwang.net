@@ -41,7 +41,7 @@ test.afterEach(() => {
 test.describe('home', () => {
 	test('renders every section and hydrates', async ({ page }) => {
 		await page.goto('/');
-		await expect(page).toHaveTitle('Home | Alex Wang');
+		await expect(page).toHaveTitle('Alex Wang | Transportation, Technology & Infrastructure');
 		await expect(page.getByRole('heading', { level: 1, name: 'Alex Wang' })).toBeVisible();
 		for (const name of ['Work', 'Writing', 'Beyond work', 'Contact'])
 			await expect(page.getByRole('region', { name, exact: true })).toBeAttached();

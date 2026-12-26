@@ -66,7 +66,8 @@ describe('layout', () => {
 		expect(meta('meta[property="og:image"]')).toBe('https://cms/x.png');
 		expect(document.head.querySelector('meta[property="og:image:width"]')).toBeNull();
 		expect(meta('meta[property="og:type"]')).toBe('article');
-		expect(document.head.querySelector('meta[name=robots]')).toBeNull();
+		expect(meta('meta[name=robots]')).toBe('max-image-preview:large, max-snippet:-1');
+		expect(document.head.querySelector('script[type="application/ld+json"]')).toBeNull();
 		unmount();
 
 		page.error = { message: 'x' };
@@ -74,10 +75,22 @@ describe('layout', () => {
 		render(Layout, { data: { config }, children: html('x') });
 		await tick();
 		expect(document.title).toBe('Error | Alex Wang');
-		expect(document.head.querySelector('link[rel=canonical]')).toHaveAttribute(
-			'href',
-			'https://alexwang.net/projects'
-		);
+		expect(meta('meta[name=robots]')).toBe('noindex');
+		expect(document.head.querySelector('link[rel=canonical]')).toBeNull();
+	});
+
+	test('a full title, the CMS lead as description, and robots added to the defaults', async () => {
+		page.data = { fullTitle: 'Just this', robots: 'nofollow' };
+		render(Layout, {
+			data: { config: { ...config, lead_text: 'I build things.' } },
+			children: html('x')
+		});
+		await tick();
+		expect(document.title).toBe('Just this');
+		expect(meta('meta[property="og:title"]')).toBe('Just this');
+		expect(meta('meta[name="twitter:title"]')).toBe('Just this');
+		expect(meta('meta[name=description]')).toBe('I build things.');
+		expect(meta('meta[name=robots]')).toBe('nofollow, max-image-preview:large, max-snippet:-1');
 	});
 
 	test('a production build links the web app manifest', () => {

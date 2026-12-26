@@ -1,11 +1,14 @@
 import { collections } from '#lib/cms.js';
+import { excerpt } from '#lib/excerpt.js';
 import { error } from '@sveltejs/kit';
+
+const FIELDS = ['title', 'subtitle', 'content_html', 'slug', 'date_updated'];
 
 export async function load({ fetch, params }) {
 	const { page: found, all } = await collections(fetch, {
 		page: {
 			collection: 'pages',
-			fields: ['title', 'subtitle', 'content_html', 'slug', 'date_updated'],
+			fields: FIELDS,
 			filter: { slug: { _eq: params.slug } },
 			limit: 1,
 			required: true
@@ -14,17 +17,18 @@ export async function load({ fetch, params }) {
 		all: { collection: 'pages', fields: ['slug', 'title'], sort: 'title', limit: -1 }
 	});
 
-	if (found.length === 0) {
+	const page = found[0];
+	if (!page) {
 		error(404, 'Page not found in CMS');
 	}
 
-	const page = found[0];
 	const at = all.findIndex((p) => p.slug === page.slug);
 	const next = all.length > 1 && at >= 0 ? all[(at + 1) % all.length] : null;
 
 	return {
 		page,
 		next,
-		title: page.title
+		title: page.title,
+		description: excerpt(page.subtitle || page.content_html, 160)
 	};
 }

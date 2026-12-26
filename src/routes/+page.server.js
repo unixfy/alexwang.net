@@ -2,7 +2,8 @@ import getDirectusInstance, { describe } from '#lib/directus.js';
 import { collections } from '#lib/cms.js';
 import { excerpt } from '#lib/excerpt.js';
 import { byRecency } from '#lib/date.js';
-import { listPosts } from '#lib/blog.js';
+import { ORIGIN, listPosts } from '#lib/blog.js';
+import { PERSON } from '#lib/ld.js';
 
 /** How many projects and blog posts the home page shows, so the two sections match. */
 const FEATURED = 4;
@@ -77,6 +78,19 @@ export async function load({ fetch }) {
 		recognitions: rows.recognitions,
 		employments: rows.employments,
 		educations: rows.educations,
-		title: 'Home'
+		fullTitle: 'Alex Wang | Transportation, Technology & Infrastructure',
+		ld: [
+			{
+				'@type': 'WebSite',
+				'@id': `${ORIGIN}/#website`,
+				name: 'Alex Wang',
+				url: ORIGIN,
+				publisher: { '@id': PERSON['@id'] }
+			},
+			{
+				...PERSON,
+				sameAs: rows.socials.map((s) => s.url).filter((url) => /^https?:\/\//.test(url))
+			}
+		]
 	};
 }

@@ -4,44 +4,50 @@ import { createDirectus, rest, staticToken, readItems, createItem } from '@direc
 import { fail } from '@sveltejs/kit';
 import getDirectusInstance, { describe } from '#lib/directus.js';
 import { error, redirect } from '@sveltejs/kit';
-import { visible, categoriesOf, asset, readingMinutes } from '#lib/blog.js';
+import { ORIGIN, visible, categoriesOf, asset, readingMinutes } from '#lib/blog.js';
+import { PERSON, crumbs } from '#lib/ld.js';
+import { CMS } from '#lib/url.js';
 import { render } from '#lib/editorjs.js';
 import { excerpt } from '#lib/excerpt.js';
 
 const VERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
+
+/** What a post's page reads of it. */
+const FIELDS = [
+	'title',
+	'slug',
+	'excerpt',
+	'content',
+	'date_published',
+	'featured_image',
+	'comments_enabled',
+	'redirect_url',
+	'seo_description',
+	'seo_noindex',
+	'seo_nofollow',
+	'seo_noarchive',
+	'categories.is_primary',
+	'categories.categories_id.name',
+	'categories.categories_id.slug',
+	'tags.tags_id.name',
+	'tags.tags_id.slug'
+];
 
 // The whole page is loaded here, not in a universal load: the post's body is read and rendered on the
 // server, and a universal load would send the CMS's copy of it to the browser as well.
 export async function load({ fetch, params }) {
 	const directus = getDirectusInstance(fetch);
 
-	const found = await directus.request(
-		readItems('posts', {
-			fields: [
-				'title',
-				'slug',
-				'excerpt',
-				'content',
-				'date_published',
-				'featured_image',
-				'comments_enabled',
-				'redirect_url',
-				'seo_description',
-				'seo_noindex',
-				'seo_nofollow',
-				'seo_noarchive',
-				'categories.is_primary',
-				'categories.categories_id.name',
-				'categories.categories_id.slug',
-				'tags.tags_id.name',
-				'tags.tags_id.slug'
-			],
-			filter: { _and: [visible(), { slug: { _eq: params.slug } }] },
-			limit: 1
-		})
+	const [post] = /** @type {any[]} */ (
+		await directus.request(
+			readItems('posts', {
+				fields: FIELDS,
+				filter: { _and: [visible(), { slug: { _eq: params.slug } }] },
+				limit: 1
+			})
+		)
 	);
-	if (found.length === 0) error(404, 'Post not found');
-	const post = /** @type {any} */ (found[0]);
+	if (!post) error(404, 'Post not found');
 
 	// a stub that stands in for something published elsewhere
 	if (post.redirect_url) redirect(307, post.redirect_url, { external: true });
@@ -97,12 +103,17 @@ export async function load({ fetch, params }) {
 		.filter(Boolean)
 		.join(', ');
 
+	const categories = categoriesOf(post);
+	const tags = (post.tags ?? []).map((/** @type {any} */ t) => t.tags_id).filter(Boolean);
+	const description = post.seo_description || excerpt(post.excerpt, 200) || excerpt(body.html, 200);
+	const image = asset(post.featured_image, 1200);
+
 	const { content, ...rest } = post;
 	return {
 		post: {
 			...rest,
-			categories: categoriesOf(post),
-			tags: (post.tags ?? []).map((/** @type {any} */ t) => t.tags_id).filter(Boolean)
+			categories,
+			tags
 		},
 		body: body.html,
 		headings: body.headings,
@@ -117,10 +128,35 @@ export async function load({ fetch, params }) {
 				? TURNSTILE_SITE_KEY
 				: '',
 		title: post.title,
-		description: post.seo_description || excerpt(post.excerpt, 200) || excerpt(body.html, 200),
-		image: asset(post.featured_image, 1200),
+		description,
+		image,
 		ogType: 'article',
-		robots: robots || undefined
+		robots: robots || undefined,
+		ld: [
+			{
+				'@type': 'BlogPosting',
+				headline: post.title,
+				description,
+				image: image ? [image] : undefined,
+				datePublished: post.date_published,
+				url: `${ORIGIN}/blog/${post.slug}`,
+				mainEntityOfPage: `${ORIGIN}/blog/${post.slug}`,
+				articleSection: categories[0]?.name,
+				keywords: tags.map((/** @type {any} */ t) => t.name).join(', ') || undefined,
+				wordCount: body.words,
+				inLanguage: 'en',
+				author: PERSON,
+				publisher: PERSON
+			},
+			crumbs([
+				['Home', '/'],
+				['Blog', '/blog'],
+				.../** @type {[string, string][]} */ (
+					categories.slice(0, 1).map((c) => [c.name, `/blog/category/${c.slug}`])
+				),
+				[post.title, `/blog/${post.slug}`]
+			])
+		]
 	};
 }
 
@@ -198,7 +234,7 @@ export const actions = {
 		}
 
 		try {
-			const directus = createDirectus('https://cms.alexwang.net', { globals: { fetch } })
+			const directus = createDirectus(CMS, { globals: { fetch } })
 				.with(staticToken(DIRECTUS_COMMENTS_TOKEN))
 				.with(rest());
 			const [post] = await directus.request(

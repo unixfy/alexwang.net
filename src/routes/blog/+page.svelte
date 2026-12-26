@@ -4,10 +4,6 @@
 	let { data } = $props();
 </script>
 
-<svelte:head>
-	<link rel="alternate" type="application/rss+xml" title="Alex Wang's blog" href="/blog/feed" />
-</svelte:head>
-
 <BlogArchive
 	{data}
 	heading={data.q ? `Search: ${data.q}` : 'Blog'}

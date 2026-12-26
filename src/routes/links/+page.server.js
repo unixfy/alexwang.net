@@ -15,6 +15,7 @@ export async function load({ fetch }) {
 	return {
 		links,
 		socials,
-		title: 'Links'
+		title: 'Links',
+		description: 'Links and social profiles for Alex Wang.'
 	};
 }

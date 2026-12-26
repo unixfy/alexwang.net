@@ -14,6 +14,7 @@ export async function load({ fetch }) {
 
 	return {
 		title: 'Projects',
+		description: 'Projects by Alex Wang in transportation, technology and web infrastructure.',
 		// the opening words of each write-up travel with the list; the whole text stays on its page
 		projects: projects.sort(byRecency).map(({ content_html, ...project }) => ({
 			...project,

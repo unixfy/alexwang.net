@@ -41,6 +41,26 @@ const routes = /** @type {Record<string, { load: string, page: string, params?: 
 	'/sshkey': { load: 'sshkey/+page.js', page: 'sshkey/+page.svelte' }
 });
 
+/** The structured data each page carries, by type; the rest have none. */
+const LD = /** @type {Record<string, string[]>} */ ({
+	'/': ['WebSite', 'Person'],
+	'/blog/category/technology': ['BreadcrumbList'],
+	'/blog/tag/rail': ['BreadcrumbList'],
+	'/blog/post-1': ['BlogPosting', 'BreadcrumbList'],
+	'/project/transit-map': ['BreadcrumbList']
+});
+
+/** The types in a page's one structured-data script. */
+function structured(/** @type {string} */ head) {
+	const scripts = [...head.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)];
+	expect(scripts.length).toBeLessThanOrEqual(1);
+	return scripts.flatMap(([, json]) => {
+		const data = JSON.parse(json);
+		expect(data['@context']).toBe('https://schema.org');
+		return data['@graph'].map((/** @type {any} */ o) => o['@type']);
+	});
+}
+
 const modules = import.meta.glob('../../src/routes/**/+*.{js,svelte}');
 const mod = (/** @type {string} */ file) =>
 	/** @type {Promise<any>} */ (modules[`../../src/routes/${file}`]());
@@ -72,10 +92,22 @@ describe('server-rendered pages', () => {
 				children: /** @type {any} */ (($$renderer) => Page($$renderer, { data }))
 			}
 		});
-		expect(head).toContain(`<title>${data.title.replace(/&/g, '&amp;')} | Alex Wang</title>`);
+		const title = data.fullTitle ?? `${data.title} | Alex Wang`;
+		expect(head).toContain(`<title>${title.replace(/&/g, '&amp;')}</title>`);
+		expect(structured(head)).toEqual(LD[path] ?? []);
 		expect(body).toContain('<main id="main"');
 		expect(body).toContain('Copyright');
 		expect(body.length).toBeGreaterThan(2000);
+	});
+
+	test('a title cannot close the structured-data script', async () => {
+		page.url = new URL('https://alexwang.net/blog/x');
+		page.data = { title: 'x', ld: [{ '@type': 'BlogPosting', headline: '</script><b>out' }] };
+		const { head } = render((await mod('+layout.svelte')).default, {
+			props: { data: { config: {} }, children: /** @type {any} */ (() => {}) }
+		});
+		expect(head).not.toContain('<b>out');
+		expect(structured(head)).toEqual(['BlogPosting']);
 	});
 
 	test('the home page hides the email address from scrapers until script runs', async () => {

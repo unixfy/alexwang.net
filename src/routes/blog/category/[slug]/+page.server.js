@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import { archive } from '#lib/blog.js';
+import { crumbs } from '#lib/ld.js';
 
 export async function load({ fetch, params, url }) {
 	const { found, ...data } = await archive(
@@ -20,7 +21,14 @@ export async function load({ fetch, params, url }) {
 	return {
 		...data,
 		category: found[0],
-		title: data.page > 1 ? `${found[0].name}, page ${data.page}` : found[0].name,
-		description: found[0].description || `Posts filed under ${found[0].name}.`
+		title: `${found[0].name} posts${data.page > 1 ? `, page ${data.page}` : ''}`,
+		description: found[0].description || `Posts filed under ${found[0].name}.`,
+		ld: [
+			crumbs([
+				['Home', '/'],
+				['Blog', '/blog'],
+				[found[0].name, `/blog/category/${found[0].slug}`]
+			])
+		]
 	};
 }

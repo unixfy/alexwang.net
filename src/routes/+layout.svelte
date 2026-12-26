@@ -5,6 +5,7 @@
 	import Navbar from '#lib/Navbar.svelte';
 
 	import { watchReveals } from '#lib/reveal.js';
+	import { CMS } from '#lib/url.js';
 	import { fade } from 'svelte/transition';
 	import { cubicOut } from 'svelte/easing';
 	import { prefersReducedMotion } from 'svelte/motion';
@@ -15,8 +16,30 @@
 
 	let { data, children } = $props();
 
-	const pageTitle = $derived(page.error ? 'Error' : page.data.title || 'Welcome');
-	const description = $derived(page.data.description || "Alex Wang's portfolio site");
+	const title = $derived(
+		page.error
+			? 'Error | Alex Wang'
+			: page.data.fullTitle || `${page.data.title || 'Welcome'} | Alex Wang`
+	);
+	const description = $derived(
+		page.data.description || data.config.lead_text || "Alex Wang's portfolio site"
+	);
+	// search engines may show large images and long excerpts, unless a page asks to stay out
+	const robots = $derived.by(() => {
+		if (page.error) return 'noindex';
+		const own = page.data.robots;
+		if (own?.includes('noindex')) return own;
+		return `${own ? `${own}, ` : ''}max-image-preview:large, max-snippet:-1`;
+	});
+	// structured data for search engines; an escaped "<" can't close the script it is printed in
+	const ld = $derived(
+		!page.error &&
+			page.data.ld &&
+			JSON.stringify({ '@context': 'https://schema.org', '@graph': page.data.ld }).replace(
+				/</g,
+				'\\u003c'
+			)
+	);
 	// one address per page; a blog archive's later pages are their own pages, a search is not
 	const canonical = $derived.by(() => {
 		const n = Number(page.url.searchParams.get('page'));
@@ -48,18 +71,21 @@
 </script>
 
 <svelte:head>
-	<title>{pageTitle} | Alex Wang</title>
+	<title>{title}</title>
 	<meta name="description" content={description} />
-	{#if page.data.robots}<meta name="robots" content={page.data.robots} />{/if}
+	<meta name="robots" content={robots} />
+	<link rel="preconnect" href={CMS} />
 	<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
 	<meta name="theme-color" content="#e5aee8" />
 
 	<meta property="og:type" content={page.data.ogType || 'website'} />
-	<link rel="canonical" href={canonical} />
-	<meta property="og:url" content={canonical} />
+	{#if !page.error}
+		<link rel="canonical" href={canonical} />
+		<meta property="og:url" content={canonical} />
+	{/if}
 	<meta property="og:site_name" content="Alex Wang" />
 	<meta property="og:locale" content="en_US" />
-	<meta property="og:title" content="{pageTitle} | Alex Wang" />
+	<meta property="og:title" content={title} />
 	<meta property="og:description" content={description} />
 	<meta property="og:image" content={image} />
 	{#if !page.data.image}
@@ -67,10 +93,11 @@
 		<meta property="og:image:height" content="630" />
 	{/if}
 	<meta name="twitter:card" content="summary_large_image" />
-	<meta name="twitter:title" content="{pageTitle} | Alex Wang" />
+	<meta name="twitter:title" content={title} />
 	<meta name="twitter:description" content={description} />
 	<meta name="twitter:image" content={image} />
 	<link rel="alternate" type="application/rss+xml" title="Alex Wang's blog" href="/blog/feed" />
+	{#if ld}{@html `<script type="application/ld+json">${ld}</script>`}{/if}
 
 	{#if !dev && browser}
 		<link rel="manifest" href="/manifest.webmanifest" />

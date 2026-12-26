@@ -67,6 +67,12 @@ async function thrown(/** @type {() => any} */ fn) {
 const ev = (path, params = {}) =>
 	/** @type {any} */ ({ fetch: cms, url: new URL(`https://alexwang.net${path}`), params });
 
+/** The paths of a page's breadcrumbs, from the last of its structured data. */
+const trail = (/** @type {any} */ data) =>
+	data.ld
+		.at(-1)
+		.itemListElement.map((/** @type {any} */ c) => c.item.replace('https://alexwang.net', ''));
+
 describe('layout', () => {
 	test('loads the site config', async () => {
 		const { config } = /** @type {any} */ (await layout.load(ev('/')));
@@ -92,7 +98,7 @@ describe('home', () => {
 	test('everything in two trips; projects ordered, trimmed and excerpted', async () => {
 		const data = /** @type {any} */ (await home.load(ev('/')));
 		expect(cms.state.calls).toHaveLength(2);
-		expect(data.title).toBe('Home');
+		expect(data.fullTitle).toBe('Alex Wang | Transportation, Technology & Infrastructure');
 		expect(data.posts).toHaveLength(4);
 		expect(data.projects.map((/** @type {any} */ p) => p.slug)).toEqual([
 			'transit-map',
@@ -106,6 +112,14 @@ describe('home', () => {
 		expect(data.projects[2].excerpt).toBe('');
 		for (const k of ['certifications', 'socials', 'recognitions', 'employments', 'educations'])
 			expect(data[k].length).toBeGreaterThan(0);
+	});
+
+	test('structured data names the site and its author, with only web profiles', async () => {
+		cms.state.collections.socials.push({ name: 'Email', url: 'mailto:a@b.c' }, { name: 'None' });
+		const { ld } = /** @type {any} */ (await home.load(ev('/')));
+		expect(ld.map((/** @type {any} */ o) => o['@type'])).toEqual(['WebSite', 'Person']);
+		expect(ld[0].publisher['@id']).toBe(ld[1]['@id']);
+		expect(ld[1].sameAs).toEqual(['https://github.com/example']);
 	});
 
 	test('a failing blog leaves its section empty', async () => {
@@ -142,13 +156,14 @@ describe('blog archives', () => {
 			await category.load(ev('/blog/category/technology', { slug: 'technology' }))
 		);
 		expect(data.category.name).toBe('Technology');
-		expect(data.title).toBe('Technology');
+		expect(data.title).toBe('Technology posts');
+		expect(trail(data)).toEqual(['/', '/blog', '/blog/category/technology']);
 		expect(data.description).toBe('Servers and code.');
 		expect(data).not.toHaveProperty('found');
 		const travel = /** @type {any} */ (
 			await category.load(ev('/blog/category/travel?page=2', { slug: 'travel' }))
 		);
-		expect(travel.title).toBe('Travel, page 2');
+		expect(travel.title).toBe('Travel posts, page 2');
 		expect(travel.description).toBe('Posts filed under Travel.');
 	});
 
@@ -161,11 +176,13 @@ describe('blog archives', () => {
 	test('a tag page', async () => {
 		const data = /** @type {any} */ (await tag.load(ev('/blog/tag/rail', { slug: 'rail' })));
 		expect(data.tag.name).toBe('Rail');
+		expect(data.title).toBe('Posts tagged Rail');
+		expect(trail(data)).toEqual(['/', '/blog', '/blog/tag/rail']);
 		expect(data.description).toBe('Trains.');
 		const linux = /** @type {any} */ (
 			await tag.load(ev('/blog/tag/linux?page=2', { slug: 'linux' }))
 		);
-		expect(linux.title).toBe('Linux, page 2');
+		expect(linux.title).toBe('Posts tagged Linux, page 2');
 		expect(linux.description).toBe('Posts tagged “Linux”.');
 		const e = await thrown(() => tag.load(ev('/blog/tag/nope', { slug: 'nope' })));
 		expect(isHttpError(e, 404)).toBe(true);
@@ -223,21 +240,27 @@ describe('sitemap', () => {
 		cms.state.collections.posts[2].date_published = null;
 		const res = await sitemap.GET(ev('/sitemap.xml'));
 		expect(res.headers.get('content-type')).toBe('application/xml; charset=utf-8');
+		expect(res.headers.get('cache-control')).toBe('no-cache');
 		const xml = await res.text();
 		for (const loc of [
 			'/',
 			'/projects',
 			'/blog',
-			'/now',
+			'/links',
 			'/project/home-lab',
 			'/blog/category/travel',
 			'/blog/tag/rail'
 		])
 			expect(xml).toContain(`<loc>https://alexwang.net${loc}</loc>`);
 		expect(xml).toContain(
-			'<url><loc>https://alexwang.net/blog/post-1</loc><lastmod>2025-12-28</lastmod></url>'
+			'<url><loc>https://alexwang.net/blog/post-2</loc><lastmod>2025-12-27</lastmod></url>'
 		);
-		expect(xml).toContain('<url><loc>https://alexwang.net/blog/post-3</loc></url>');
+		expect(xml).toContain('<url><loc>https://alexwang.net/now</loc><lastmod>2025-11-01</lastmod>');
+		const image = (/** @type {string} */ id) =>
+			`<image:image><image:loc>https://cms.alexwang.net/assets/${id}?format=webp&amp;width=1200</image:loc></image:image></url>`;
+		// no date, but a picture
+		expect(xml).toContain(`<loc>https://alexwang.net/blog/post-3</loc>${image('img-3')}`);
+		expect(xml).toContain(`<loc>https://alexwang.net/project/transit-map</loc>${image('p1')}`);
 		expect(xml).not.toContain('/blog/post-6<'); // redirect stub
 		expect(xml).not.toContain('/blog/post-7<'); // noindex
 	});
@@ -251,6 +274,10 @@ describe('sitemap', () => {
 		expect(xml).not.toContain('/blog/tag/');
 		expect(xml).toContain('/project/transit-map');
 		expect(xml).toContain('<loc>https://alexwang.net/a&amp;b&lt;c</loc>');
+		expect(errors.mock.calls.flat().sort()).toEqual([
+			'Directus sitemap posts unavailable: posts is unavailable',
+			'Directus sitemap tags unavailable: tags is unavailable'
+		]);
 	});
 });
 
@@ -283,6 +310,28 @@ describe('a post', () => {
 		expect(data.image).toBeNull();
 		expect(data.ogType).toBe('article');
 		expect(data.robots).toBeUndefined();
+	});
+
+	test('structured data describes the post and where it sits', async () => {
+		const data = /** @type {any} */ (await load('post-1'));
+		expect(data.ld[0]).toMatchObject({
+			'@type': 'BlogPosting',
+			headline: 'Post number 1 & friends',
+			description: 'Summary of post 1',
+			image: [data.image],
+			datePublished: '2025-12-28T10:00:00',
+			mainEntityOfPage: 'https://alexwang.net/blog/post-1',
+			articleSection: 'Technology',
+			keywords: 'Rail',
+			wordCount: data.words,
+			author: { '@type': 'Person', name: 'Alex Wang' }
+		});
+		expect(trail(data)).toEqual(['/', '/blog', '/blog/category/technology', '/blog/post-1']);
+
+		Object.assign(cms.state.collections.posts[1], { categories: [], tags: [] });
+		const bare = /** @type {any} */ (await load('post-2'));
+		expect(trail(bare)).toEqual(['/', '/blog', '/blog/post-2']);
+		for (const k of ['image', 'keywords', 'articleSection']) expect(bare.ld[0][k]).toBeUndefined();
 	});
 
 	test('comments are loaded where enabled; a failure shows as null', async () => {
@@ -529,7 +578,7 @@ describe('other pages', () => {
 		const a = await thrown(() => linkedin.load());
 		expect([a.status, a.location]).toEqual([302, 'https://linkedin.com/in/alex-y-wang']);
 		const b = await thrown(() => portfolio.load());
-		expect([b.status, b.location]).toEqual([302, '/projects']);
+		expect([b.status, b.location]).toEqual([301, '/projects']);
 	});
 
 	test('links', async () => {
@@ -560,6 +609,9 @@ describe('other pages', () => {
 			await project.load(ev('/project/home-lab', { project: 'home-lab' }))
 		);
 		expect(mid).toEqual(expect.objectContaining({ index: 1, total: 3, title: 'Home lab' }));
+		expect(mid.description).toBe('Servers in a closet.');
+		expect(mid.image).toBeNull();
+		expect(trail(mid)).toEqual(['/', '/projects', '/project/home-lab']);
 		expect(mid.prev.slug).toBe('transit-map');
 		expect(mid.next.slug).toBe('old-site');
 		expect(mid.route).toEqual([
@@ -570,6 +622,7 @@ describe('other pages', () => {
 		const first = /** @type {any} */ (
 			await project.load(ev('/project/transit-map', { project: 'transit-map' }))
 		);
+		expect(first.image).toBe('https://cms.alexwang.net/assets/p1?format=webp&width=1200');
 		expect([first.prev, first.next.slug]).toEqual([null, 'home-lab']);
 		const last = /** @type {any} */ (
 			await project.load(ev('/project/old-site', { project: 'old-site' }))
@@ -604,8 +657,10 @@ describe('other pages', () => {
 	test('a CMS page offers the next page, wrapping round', async () => {
 		const now = /** @type {any} */ (await cmsPage.load(ev('/now', { slug: 'now' })));
 		expect(now.title).toBe('Now');
+		expect(now.description).toBe('What I am doing');
 		expect(now.next.slug).toBe('i-like');
 		const like = /** @type {any} */ (await cmsPage.load(ev('/i-like', { slug: 'i-like' })));
+		expect(like.description).toBe('No headings here.');
 		expect(like.next.slug).toBe('now');
 	});
 
@@ -636,6 +691,9 @@ describe('other pages', () => {
 	});
 
 	test('the SSH key page', async () => {
-		expect(await sshkey.load()).toEqual({ title: 'SSH Key' });
+		expect(await sshkey.load()).toEqual({
+			title: 'SSH Key',
+			description: "Alex Wang's public SSH key."
+		});
 	});
 });

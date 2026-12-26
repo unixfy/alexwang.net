@@ -164,11 +164,50 @@ describe('dates', () => {
 });
 
 describe('hooks', () => {
+	const event = (/** @type {string} */ url, method = 'GET') =>
+		/** @type {any} */ ({ url: new URL(url), request: new Request(url, { method }) });
+
+	test.each(['GET', 'HEAD'])('%s on www moves to the bare domain', async (method) => {
+		const resolve = vi.fn();
+		const res = await handle({
+			event: event('https://www.alexwang.net/blog?page=2&q=a%20b', method),
+			resolve
+		});
+		expect(res.status).toBe(301);
+		expect(res.headers.get('location')).toBe('https://alexwang.net/blog?page=2&q=a%20b');
+		expect(resolve).not.toHaveBeenCalled();
+	});
+
+	test('a POST on www is answered in place', async () => {
+		const res = await handle({
+			event: event('https://www.alexwang.net/blog/x', 'POST'),
+			resolve: async () => new Response('ok')
+		});
+		expect(res.status).toBe(200);
+	});
+
+	test('only the site and the CMS may frame a page, whatever the response', async () => {
+		for (const original of [
+			new Response('ok', { headers: { 'x-kept': '1' } }),
+			Response.redirect('https://alexwang.net/projects', 301) // its headers can't be changed
+		]) {
+			const res = await handle({
+				event: event('https://alexwang.net/'),
+				resolve: async () => original
+			});
+			expect(res.headers.get('content-security-policy')).toBe(
+				"frame-ancestors 'self' https://cms.alexwang.net"
+			);
+			expect(res.status).toBe(original.status);
+			for (const [k, v] of original.headers) expect(res.headers.get(k)).toBe(v);
+		}
+	});
+
 	test('serializes only content-type, preloads text faces, js and css', async () => {
 		/** @type {any} */
 		let opts;
 		const resolve = vi.fn(async (_e, o) => ((opts = o), new Response('ok')));
-		const res = await handle({ event: /** @type {any} */ ({}), resolve });
+		const res = await handle({ event: event('https://alexwang.net/'), resolve });
 		expect(await res.text()).toBe('ok');
 		expect(opts.filterSerializedResponseHeaders('Content-Type')).toBe(true);
 		expect(opts.filterSerializedResponseHeaders('cache-control')).toBe(false);
