@@ -1,6 +1,7 @@
 <script>
 	import Station from '#lib/Station.svelte';
 	import Stop from '#lib/Stop.svelte';
+	import { asset } from '#lib/blog.js';
 	import { dateSpan } from '#lib/date.js';
 	import { rideKeys } from '#lib/keys.js';
 	import { domain } from '#lib/url.js';
@@ -62,8 +63,8 @@
 			<div class="lg:sticky lg:top-8 lg:self-start">
 				{#if data.project.image}
 					<img
-						src="//cms.alexwang.net/assets/{data.project.image}?format=webp"
-						alt=""
+						src={asset(data.project.image, 1600)}
+						alt={data.project.title}
 						style="view-transition-name: p-{data.project.slug}"
 						class="w-full rounded-lg dark:brightness-90"
 					/>

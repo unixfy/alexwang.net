@@ -4,6 +4,7 @@ import { excerpt } from '#lib/excerpt.js';
 import { summarize } from '#lib/editorjs.js';
 import getDirectusInstance from '#lib/directus.js';
 import { collections } from '#lib/cms.js';
+import { CMS } from '#lib/url.js';
 
 /** Posts on one page of an archive. */
 export const PER_PAGE = 10;
@@ -40,7 +41,7 @@ export const visible = () => ({
  * @param {number} [width]
  */
 export const asset = (id, width = 1200) =>
-	id ? `https://cms.alexwang.net/assets/${id}?format=webp&width=${width}` : null;
+	id ? `${CMS}/assets/${id}?format=webp&width=${width}` : null;
 
 /**
  * Flatten a post's category junction rows: the primary one first.

@@ -1,5 +1,6 @@
 <script>
 	import Station from '#lib/Station.svelte';
+	import { asset } from '#lib/blog.js';
 
 	let { data } = $props();
 
@@ -15,7 +16,7 @@
 		<span class="station-ring" aria-hidden="true"></span>
 		{#if data.config.links_profile_picture}
 			<img
-				src="//cms.alexwang.net/assets/{data.config.links_profile_picture}?format=webp&width=200"
+				src={asset(data.config.links_profile_picture, 200)}
 				class="size-(--av) shrink-0 rounded-full object-cover dark:brightness-90"
 				alt="Alex Wang"
 			/>

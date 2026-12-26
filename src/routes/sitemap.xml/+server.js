@@ -1,17 +1,11 @@
-import getDirectusInstance, { edgeCached } from '#lib/directus.js';
+import getDirectusInstance from '#lib/directus.js';
 import { readItems } from '@directus/sdk';
 import { ORIGIN, visible } from '#lib/blog.js';
 
 /** @param {string} s */
 const xml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
-// Built once per data centre while its cache-control lasts.
-export function GET({ fetch, url }) {
-	return edgeCached(url.href, () => build(fetch));
-}
-
-/** @param {typeof globalThis.fetch} fetch */
-async function build(fetch) {
+export async function GET({ fetch }) {
 	const directus = getDirectusInstance(fetch);
 	/** @param {string} collection @param {object} [query] */
 	const slugs = (collection, query = {}) =>
@@ -65,7 +59,7 @@ ${urls
 	return new Response(body, {
 		headers: {
 			'content-type': 'application/xml; charset=utf-8',
-			'cache-control': 'public, max-age=3600'
+			'cache-control': 'no-cache'
 		}
 	});
 }

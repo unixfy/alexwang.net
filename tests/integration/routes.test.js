@@ -175,7 +175,7 @@ describe('blog archives', () => {
 		const res = await postsJson.GET(
 			ev('/blog/posts.json?page=2&category=technology&tag=rail&q=%20post%20')
 		);
-		expect(res.headers.get('cache-control')).toBe('public, max-age=60');
+		expect(res.headers.get('cache-control')).toBe('no-cache');
 		const body = await res.json();
 		expect(body.page).toBe(2);
 		const call = new URL(cms.state.calls[0].url);
@@ -195,7 +195,7 @@ describe('feed', () => {
 		posts[1].date_published = '2026-01-01T00:00:00'; // newest, so it is in the ten
 		const res = await feed.GET(ev('/blog/feed'));
 		expect(res.headers.get('content-type')).toBe('application/rss+xml; charset=utf-8');
-		expect(res.headers.get('cache-control')).toBe('public, max-age=900');
+		expect(res.headers.get('cache-control')).toBe('no-cache');
 		const xml = await res.text();
 		expect(xml.match(/<item>/g)).toHaveLength(10);
 		expect(xml).toContain('<title>Trains &amp; &lt;buses&gt;</title>');

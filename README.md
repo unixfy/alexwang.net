@@ -15,7 +15,7 @@ Every push and pull request runs all of these in GitHub Actions (`.github/workfl
 
 Nothing talks to the real CMS: `tests/helpers/cms.js` is a fake Directus (REST and GraphQL) serving the data in `tests/helpers/fixtures.js`, and it also stands in for Turnstile's server-side check.
 
-- `tests/unit/server`: library code that runs on the server (rendering posts, the CMS cache, dates…).
+- `tests/unit/server`: library code that runs on the server (rendering posts, reading the CMS, dates…).
 - `tests/unit/dom`: browser code in jsdom (the WebGL map and tower, reveals, the service worker…). `tests/setup/dom.js` provides observers, animation frames, media queries and WebGL that tests can drive.
 - `tests/component`: every Svelte component and page.
 - `tests/integration`: every route's load, endpoint and form action through the real Directus SDK, and every page rendered on the server from that data.

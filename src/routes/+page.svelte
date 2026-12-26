@@ -4,6 +4,7 @@
 	import Network from '#lib/Network.svelte';
 	import CopyButton from '#lib/CopyButton.svelte';
 	import Tower from '#lib/Tower.svelte';
+	import { asset } from '#lib/blog.js';
 	import { monthYear, dateSpan } from '#lib/date.js';
 	import { domain } from '#lib/url.js';
 
@@ -11,7 +12,6 @@
 
 	// The CMS only serves the profile picture at width 200, 600 or 1200 (other widths return a JSON
 	// error and the image silently disappears); project, certification and award images accept any.
-	const cms = 'https://cms.alexwang.net/assets';
 	const latest = $derived(data.projects[0]);
 	const current = $derived(
 		data.employments.find((/** @type {{ end_date: string | null }} */ job) => !job.end_date)
@@ -146,7 +146,7 @@
 				</div>
 				{#if hasPhoto}
 					<img
-						src="{cms}/{data.config.links_profile_picture}?format=webp&width=600"
+						src={asset(data.config.links_profile_picture, 600)}
 						alt="Alex Wang"
 						fetchpriority="high"
 						decoding="async"
@@ -154,7 +154,7 @@
 							// the CMS only resizes to the sizes it allows; on a refusal, ask for the one that always works
 							const img = /** @type {HTMLImageElement} */ (e.currentTarget);
 							if (!img.src.endsWith('width=1200'))
-								img.src = `${cms}/${data.config.links_profile_picture}?format=webp&width=1200`;
+								img.src = /** @type {string} */ (asset(data.config.links_profile_picture, 1200));
 						}}
 						class="aspect-square w-40 sm:w-56 md:w-72 rounded-2xl object-cover bg-gray-200 dark:bg-gray-800 dark:brightness-90 md:order-last"
 					/>
@@ -306,7 +306,7 @@
 								</span>
 								{#if project.image}
 									<img
-										src="{cms}/{project.image}?format=webp&width=400"
+										src={asset(project.image, 400)}
 										alt=""
 										loading="lazy"
 										style="view-transition-name: p-{project.slug}"
@@ -340,7 +340,7 @@
 							{#each data.certifications as certification}
 								<li class="reveal flex gap-4 items-center">
 									<img
-										src="{cms}/{certification.image}?format=webp&width=160"
+										src={asset(certification.image, 160)}
 										alt=""
 										loading="lazy"
 										class="w-14 aspect-square shrink-0 dark:brightness-90"
@@ -364,7 +364,7 @@
 							{#each data.recognitions as recognition}
 								<li class="reveal flex gap-4">
 									<img
-										src="{cms}/{recognition.image}?format=webp&width=120"
+										src={asset(recognition.image, 120)}
 										alt=""
 										loading="lazy"
 										class="w-12 h-12 shrink-0 object-contain rounded bg-white p-1 dark:brightness-90"

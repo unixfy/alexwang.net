@@ -56,6 +56,15 @@ describe('collections', () => {
 		expect(out.missing).toEqual([]);
 	});
 
+	test('the same query twice reaches the CMS twice', async () => {
+		const cms = fakeCms({ collections: { links: [{ t: 1 }] } });
+		const specs = { links: { collection: 'links', fields: ['t'] } };
+		await collections(cms, specs);
+		cms.state.collections.links = [{ t: 2 }];
+		expect(await collections(cms, specs)).toEqual({ links: [{ t: 2 }] });
+		expect(cms.state.calls).toHaveLength(2);
+	});
+
 	test('a section absent from the answer is empty', async () => {
 		const cms = vi.fn(async () => Response.json({ data: {} }));
 		expect(

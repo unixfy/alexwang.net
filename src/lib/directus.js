@@ -1,119 +1,12 @@
 import { createDirectus, rest } from '@directus/sdk';
-import { LRUCache } from 'lru-cache';
+import { CMS } from '#lib/url.js';
 
-const ORIGIN = 'https://cms.alexwang.net';
-
-/** How long a CMS answer is reused, in seconds. Edits show up within this long. */
-const TTL = 60;
-
-/**
- * Answers already fetched by this server instance. Bounded, so an instance that lives for hours (and
- * sees many different searches) doesn't grow without end: a growing heap costs garbage collection
- * time, which counts against the Worker's CPU limit.
- * @type {LRUCache<string, { status: number, text: string }>}
- */
-const memory = new LRUCache({ max: 200, ttl: TTL * 1000 });
-
-/** The edge's cache, shared by every instance in the data centre; absent in development. */
-const edgeCache = () =>
-	/** @type {Cache | undefined} */ (/** @type {any} */ (globalThis.caches)?.default);
-
-/**
- * A whole response kept in the edge's cache under `key` (normally the request's URL) for as long as
- * its own cache-control allows, so expensive pages (the feed, the sitemap) are built once per data
- * centre rather than on every request. Only successful responses are kept.
- * @param {string} key
- * @param {() => Promise<Response>} make
- * @returns {Promise<Response>}
- */
-export async function edgeCached(key, make) {
-	const edge = import.meta.env.DEV ? undefined : edgeCache();
-	const hit = await edge?.match(key).catch(() => undefined);
-	// a copy, since a cached response's headers can't be changed and SvelteKit may add to them
-	if (hit) return new Response(hit.body, hit);
-	const res = await make();
-	if (res.status === 200 && edge) await edge.put(key, res.clone()).catch(() => {});
-	return res;
-}
-/** Requests on their way, so two pages asking for the same thing share one trip. */
-const flying = new Map();
-
-/** @param {string} text */
-async function digest(text) {
-	const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-	return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
-}
-
-/**
- * The CMS sends `cache-control: no-cache`, so every page view would otherwise cost a round trip per
- * collection. Reads (GETs, and the POSTs that carry a GraphQL query) are kept for TTL seconds, in
- * memory and in the edge's own cache, which is shared by every instance in the data centre. Writes
- * and failures are never kept.
- * @param {typeof globalThis.fetch} fetch
- * @returns {typeof globalThis.fetch}
- */
-export function cachedFetch(fetch) {
-	if (import.meta.env.DEV) return fetch;
-
-	return async (input, init) => {
-		const url = String(input instanceof Request ? input.url : input);
-		const method = (init?.method ?? 'GET').toUpperCase();
-		const query = method === 'POST' && url.endsWith('/graphql');
-		if ((method !== 'GET' && !query) || !url.startsWith(ORIGIN)) return fetch(input, init);
-
-		const key = query ? `${url}?q=${await digest(String(init?.body))}` : url;
-		// searches are many and rarely repeated: they are left to the edge's cache
-		const keep = !/[?&]search=/.test(url);
-		const fresh = memory.get(key);
-		if (fresh) return reply(fresh);
-
-		const edge = edgeCache();
-		const stored = await edge?.match(key).catch(() => undefined);
-		if (stored) {
-			const entry = { status: stored.status, text: await stored.text() };
-			if (keep) memory.set(key, entry);
-			return reply(entry);
-		}
-
-		let trip = flying.get(key);
-		if (!trip) {
-			trip = (async () => {
-				const res = await fetch(input, init);
-				const text = await res.text();
-				const entry = { status: res.status, text };
-				if (res.ok) {
-					if (keep) memory.set(key, entry);
-					await edge
-						?.put(
-							key,
-							new Response(text, {
-								headers: {
-									'content-type': 'application/json',
-									'cache-control': `public, max-age=${TTL}`
-								}
-							})
-						)
-						.catch(() => {});
-				}
-				return entry;
-			})().finally(() => flying.delete(key));
-			flying.set(key, trip);
-		}
-		return reply(await trip);
-	};
-}
-
-/** @param {{ status: number, text: string }} entry */
-const reply = (entry) =>
-	new Response(entry.text, {
-		status: entry.status,
-		headers: { 'content-type': 'application/json' }
-	});
-
+// Nothing is kept on this side: Directus has its own cache and clears it when the data changes, so an
+// edit shows on the next page view.
 /** @param {typeof globalThis.fetch} [fetch] */
 function getDirectusInstance(fetch) {
-	const options = fetch ? { globals: { fetch: cachedFetch(fetch) } } : {};
-	const directus = createDirectus(ORIGIN, options).with(rest());
+	const options = fetch ? { globals: { fetch } } : {};
+	const directus = createDirectus(CMS, options).with(rest());
 	return directus;
 }
 

@@ -1,5 +1,6 @@
 <script>
 	import Station from '#lib/Station.svelte';
+	import { asset } from '#lib/blog.js';
 	import { year, dateSpan } from '#lib/date.js';
 
 	let { data } = $props();
@@ -41,7 +42,7 @@
 							>
 								{#if project.image}
 									<img
-										src="https://cms.alexwang.net/assets/{project.image}?format=webp&width=1000"
+										src={asset(project.image, 1000)}
 										alt=""
 										loading="lazy"
 										style="view-transition-name: p-{project.slug}"

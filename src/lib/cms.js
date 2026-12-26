@@ -1,5 +1,6 @@
 import { readItems } from '@directus/sdk';
-import getDirectusInstance, { cachedFetch, describe } from '#lib/directus.js';
+import getDirectusInstance, { describe } from '#lib/directus.js';
+import { CMS } from '#lib/url.js';
 
 /** Fields that hold a file: GraphQL returns the file as an object, REST as its id. */
 const FILES = new Set(['image', 'featured_image']);
@@ -56,7 +57,7 @@ export async function collections(fetch, specs) {
 	const query = `{ ${parts.join(' ')} }`;
 
 	try {
-		const res = await cachedFetch(fetch)('https://cms.alexwang.net/graphql', {
+		const res = await fetch(`${CMS}/graphql`, {
 			method: 'POST',
 			headers: { 'content-type': 'application/json' },
 			body: JSON.stringify({ query })

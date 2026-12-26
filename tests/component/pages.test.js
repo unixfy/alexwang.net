@@ -181,7 +181,7 @@ describe('SSH key and links', () => {
 		const { unmount } = render(Links, { data });
 		expect(screen.getByRole('img', { name: 'Alex Wang' })).toHaveAttribute(
 			'src',
-			'//cms.alexwang.net/assets/pic?format=webp&width=200'
+			'https://cms.alexwang.net/assets/pic?format=webp&width=200'
 		);
 		const site = screen.getByRole('link', { name: 'Site' });
 		expect(site).toHaveAttribute('target', '_blank');

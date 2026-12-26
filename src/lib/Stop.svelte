@@ -1,4 +1,6 @@
 <script>
+	import { asset } from '#lib/blog.js';
+
 	/**
 	 * A neighbouring stop at the foot of a page: back is an outline ring, the way on is filled and
 	 * points on, and the end of the line is a flag. Shared by projects and posts so they read alike.
@@ -29,7 +31,7 @@
 	</span>
 	{#if image}
 		<img
-			src="https://cms.alexwang.net/assets/{image}?format=webp&width=480"
+			src={asset(image, 480)}
 			alt=""
 			loading="lazy"
 			class="hidden aspect-video w-28 shrink-0 rounded-md object-cover transition-[filter] duration-200 group-hover:brightness-110 motion-reduce:transition-none lg:block 2xl:w-36 dark:brightness-90"
