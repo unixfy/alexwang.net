@@ -182,6 +182,16 @@ describe('render: blocks', () => {
 		);
 		expect(html({ type: 'raw', data: {} })).toBe('');
 	});
+
+	test('raw HTML: only a src under /assets/ is pointed at the CMS', () => {
+		const raw = (/** @type {string} */ s) => html({ type: 'raw', data: { html: s } });
+		expect(raw(`<img src="/assets/a?width=9"><video\nsrc='/assets/b'></video>`)).toBe(
+			`<img src="https://cms.alexwang.net/assets/a?width=9"><video\nsrc='https://cms.alexwang.net/assets/b'></video>`
+		);
+		const same =
+			'<a href="/assets/a">/assets/a</a><img data-src="/assets/a" src="/x.png"><img src="https://example.com/assets/a"><img src=/assets/a>';
+		expect(raw(same)).toBe(same);
+	});
 });
 
 describe('render: images', () => {
@@ -227,6 +237,40 @@ describe('render: images', () => {
 		expect(
 			html({ type: 'image', data: { file: { url: 'https://cms.alexwang.net/assets/x?y=1' } } })
 		).toContain('src="https://cms.alexwang.net/assets/x?y=1"');
+	});
+
+	test.each([
+		'/assets/abc-1',
+		'assets/abc-1',
+		'//cms.alexwang.net/assets/abc-1',
+		'https://cms.alexwang.net/assets/abc-1'
+	])('%s is a CMS image', (url) => {
+		expect(html({ type: 'image', data: { file: { url, width: 800, height: 600 } } })).toContain(
+			'src="https://cms.alexwang.net/assets/abc-1?format=webp&amp;width=800" alt="" width="800" height="600"'
+		);
+	});
+
+	test.each([
+		// already sized: made absolute, not resized again
+		['/assets/x?width=300', 'https://cms.alexwang.net/assets/x?width=300'],
+		['//example.com/a.png', 'https://example.com/a.png'],
+		// full addresses are not normalised
+		['https://EXAMPLE.com/a/../b c.png', 'https://EXAMPLE.com/a/../b c.png'],
+		['https://example.com/assets/x', 'https://example.com/assets/x'],
+		['data:image/png;base64,AA==', 'data:image/png;base64,AA==']
+	])('%s is shown from %s', (url, src) => {
+		expect(html({ type: 'image', data: { url } })).toContain(`<img src="${src}" alt=""`);
+	});
+
+	test.each([
+		'https://',
+		'http://[bad',
+		'javascript:alert(1)',
+		' JavaScript:alert(1)',
+		'java\nscript:alert(1)',
+		'data:text/html,<script>1</script>'
+	])('%j is not an image address and renders nothing', (url) => {
+		expect(html({ type: 'image', data: { url } })).toBe('');
 	});
 
 	test('an image without a source renders nothing', () => {

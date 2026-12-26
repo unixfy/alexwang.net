@@ -1,8 +1,9 @@
 import { decodeHTML } from 'entities';
+import { CMS } from '#lib/url.js';
 
 // Renders the post body, which the CMS stores as Editor.js blocks, to HTML. Inline text may carry
 // the editor's own markup (links, bold, code...) and is cut down to an allowlist; the "raw" block is
-// the owner's own HTML (embeds) and passes through untouched.
+// the owner's own HTML (embeds) and passes through, save for pointing its CMS files at the CMS.
 
 /** @param {string} s */
 const esc = (s) =>
@@ -78,9 +79,23 @@ function list(items, tag) {
 	return `<${tag}>${lis}</${tag}>`;
 }
 
+/**
+ * An image's address as this site can use it: the editor sometimes stores CMS files as "/assets/<id>",
+ * which would resolve against this site. Full addresses are kept to the letter.
+ * @param {string} url
+ * @returns {string | null} null when no image can be there (unparsable, "javascript:")
+ */
+function imageUrl(url) {
+	if (!URL.canParse(url, CMS)) return null;
+	if (/^(https?:\/\/|data:image\/)/i.test(url)) return url;
+	const { href, protocol } = new URL(url, CMS);
+	return /^https?:$/.test(protocol) ? href : null;
+}
+
 /** @param {any} data */
 function image(data) {
-	const url = data?.file?.url ?? data?.url;
+	const stored = data?.file?.url ?? data?.url;
+	const url = stored && imageUrl(stored);
 	if (!url) return '';
 	const caption = data.caption ? `<figcaption>${inline(data.caption)}</figcaption>` : '';
 	const alt = esc(plain(data.caption ?? ''));
@@ -96,7 +111,7 @@ function image(data) {
 	// Photos from the CMS are served resized and as webp, and carry their size so the page does not
 	// jump as they load. Other sources are used as they are.
 	const MAX = 1600;
-	const cms = /^https:\/\/cms\.alexwang\.net\/assets\/[\w-]+$/.test(url);
+	const cms = /^\/assets\/[\w-]+$/.test(url.replace(CMS, ''));
 	const w = Number(data?.file?.width);
 	const h = Number(data?.file?.height);
 	const sized = w > 0 && h > 0;
@@ -255,7 +270,7 @@ function blockHtml({ type, data }, state, onSection) {
 		case 'table':
 			return tableOf(data);
 		case 'raw':
-			return data.html ?? '';
+			return (data.html ?? '').replace(/(\ssrc=["'])(?=\/assets\/)/gi, `$1${CMS}`);
 		default:
 			return '';
 	}
