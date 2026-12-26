@@ -226,7 +226,8 @@ describe('env', () => {
 		expect(all.map(([k]) => k)).toEqual([
 			'TURNSTILE_SITE_KEY',
 			'TURNSTILE_SECRET_KEY',
-			'DIRECTUS_COMMENTS_TOKEN'
+			'DIRECTUS_COMMENTS_TOKEN',
+			'PREVIEW_SECRET'
 		]);
 		expect(all[0][1].public).toBe(true);
 		for (const [, v] of all) {

@@ -31,6 +31,8 @@ sw.addEventListener('fetch', (event) => {
 
 	const url = new URL(request.url);
 	if (url.origin !== sw.location.origin) return;
+	// a preview shows unpublished work: never keep a copy
+	if (url.searchParams.has('preview')) return;
 
 	event.respondWith(
 		(async () => {

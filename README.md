@@ -21,3 +21,14 @@ Nothing talks to the real CMS: `tests/helpers/cms.js` is a fake Directus (REST a
 - `tests/integration`: every route's load, endpoint and form action through the real Directus SDK, and every page rendered on the server from that data.
 - `tests/system`: Playwright against `tests/system/serve.js`, which serves the build in Node with the fake CMS behind it.
 - `tests/perf`: the CPU budget check.
+
+## Live Preview
+
+Directus can show drafts and saved versions of posts, projects and pages on the site itself, before they are public (`src/lib/preview.server.js`).
+
+1. On the site, set `PREVIEW_SECRET` to a long random string. Items are read with `DIRECTUS_COMMENTS_TOKEN`, whose role must be able to read every row (drafts too) of `posts`, `projects`, `pages`, `categories`, `tags`, `posts_categories`, `posts_tags` and `directus_versions`.
+2. On the Directus server, set `CONTENT_SECURITY_POLICY_DIRECTIVES__FRAME_SRC="https://alexwang.net"`.
+3. In Directus, set each collection's Preview URL (Settings → Data Model):
+   - `posts`: `https://alexwang.net/blog/{{slug}}?preview={{id}}&version={{$version}}&secret=<PREVIEW_SECRET>`
+   - `projects`: `https://alexwang.net/project/{{slug}}?preview={{id}}&version={{$version}}&secret=<PREVIEW_SECRET>`
+   - `pages`: `https://alexwang.net/{{slug}}?preview={{id}}&version={{$version}}&secret=<PREVIEW_SECRET>`

@@ -4,10 +4,12 @@ import { byRecency } from '#lib/date.js';
 import { asset } from '#lib/blog.js';
 import { excerpt } from '#lib/excerpt.js';
 import { crumbs } from '#lib/ld.js';
+import { previewed } from '#lib/preview.server.js';
 
 const FIELDS = ['title', 'slug', 'content_html', 'image', 'start_date', 'end_date', 'url'];
 
-export async function load({ fetch, params }) {
+export async function load({ fetch, params, url, setHeaders }) {
+	const preview = await previewed({ fetch, url, setHeaders }, 'projects', FIELDS);
 	const { project: found, all: line } = await collections(fetch, {
 		project: {
 			collection: 'projects',
@@ -24,7 +26,7 @@ export async function load({ fetch, params }) {
 		}
 	});
 
-	const project = found[0];
+	const project = preview ?? found[0];
 	if (!project) {
 		error(404, 'Page not found in CMS');
 	}
@@ -43,6 +45,7 @@ export async function load({ fetch, params }) {
 		title: project.title,
 		description: excerpt(project.content_html, 160),
 		image: asset(project.image, 1200),
+		robots: preview ? 'noindex' : undefined,
 		ld: [
 			crumbs([
 				['Home', '/'],

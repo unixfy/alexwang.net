@@ -15,6 +15,11 @@ export const variables = defineEnvVars({
 	},
 	DIRECTUS_COMMENTS_TOKEN: {
 		schema: optional,
-		description: 'Directus static token whose role can read posts and comments and create comments.'
+		description:
+			'Directus static token whose role can read posts and comments and create comments and, for previews, read drafts and versions of posts, projects and pages.'
+	},
+	PREVIEW_SECRET: {
+		schema: optional,
+		description: 'Random string in the Directus preview URLs. Without it previews are refused.'
 	}
 });

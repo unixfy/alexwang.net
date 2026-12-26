@@ -9,6 +9,7 @@ import { PERSON, crumbs } from '#lib/ld.js';
 import { CMS } from '#lib/url.js';
 import { render } from '#lib/editorjs.js';
 import { excerpt } from '#lib/excerpt.js';
+import { previewed } from '#lib/preview.server.js';
 
 const VERIFY = 'https://challenges.cloudflare.com/turnstile/v0/siteverify';
 
@@ -35,22 +36,25 @@ const FIELDS = [
 
 // The whole page is loaded here, not in a universal load: the post's body is read and rendered on the
 // server, and a universal load would send the CMS's copy of it to the browser as well.
-export async function load({ fetch, params }) {
+export async function load({ fetch, params, url, setHeaders }) {
 	const directus = getDirectusInstance(fetch);
 
+	const preview = await previewed({ fetch, url, setHeaders }, 'posts', FIELDS);
 	const [post] = /** @type {any[]} */ (
-		await directus.request(
-			readItems('posts', {
-				fields: FIELDS,
-				filter: { _and: [visible(), { slug: { _eq: params.slug } }] },
-				limit: 1
-			})
-		)
+		preview
+			? [preview]
+			: await directus.request(
+					readItems('posts', {
+						fields: FIELDS,
+						filter: { _and: [visible(), { slug: { _eq: params.slug } }] },
+						limit: 1
+					})
+				)
 	);
 	if (!post) error(404, 'Post not found');
 
 	// a stub that stands in for something published elsewhere
-	if (post.redirect_url) redirect(307, post.redirect_url, { external: true });
+	if (post.redirect_url && !preview) redirect(307, post.redirect_url, { external: true });
 
 	const when = post.date_published;
 	const neighbour = (/** @type {'older' | 'newer'} */ which) =>
@@ -96,7 +100,7 @@ export async function load({ fetch, params }) {
 
 	const body = render(post.content);
 	const robots = [
-		post.seo_noindex && 'noindex',
+		(post.seo_noindex || preview) && 'noindex',
 		post.seo_nofollow && 'nofollow',
 		post.seo_noarchive && 'noarchive'
 	]

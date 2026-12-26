@@ -1,10 +1,12 @@
 import { collections } from '#lib/cms.js';
 import { excerpt } from '#lib/excerpt.js';
+import { previewed } from '#lib/preview.server.js';
 import { error } from '@sveltejs/kit';
 
 const FIELDS = ['title', 'subtitle', 'content_html', 'slug', 'date_updated'];
 
-export async function load({ fetch, params }) {
+export async function load({ fetch, params, url, setHeaders }) {
+	const preview = await previewed({ fetch, url, setHeaders }, 'pages', FIELDS);
 	const { page: found, all } = await collections(fetch, {
 		page: {
 			collection: 'pages',
@@ -17,7 +19,7 @@ export async function load({ fetch, params }) {
 		all: { collection: 'pages', fields: ['slug', 'title'], sort: 'title', limit: -1 }
 	});
 
-	const page = found[0];
+	const page = preview ?? found[0];
 	if (!page) {
 		error(404, 'Page not found in CMS');
 	}
@@ -29,6 +31,7 @@ export async function load({ fetch, params }) {
 		page,
 		next,
 		title: page.title,
-		description: excerpt(page.subtitle || page.content_html, 160)
+		description: excerpt(page.subtitle || page.content_html, 160),
+		robots: preview ? 'noindex' : undefined
 	};
 }

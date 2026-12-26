@@ -102,6 +102,10 @@ describe('service worker', () => {
 		expect(await request('https://alexwang.net/blog/x', 'POST')).toBeUndefined();
 	});
 
+	test('previews of unpublished work are never kept', async () => {
+		expect(await request('https://alexwang.net/blog/x?preview=1&secret=s')).toBeUndefined();
+	});
+
 	test('built assets come from the cache, or the network when not yet cached', async () => {
 		await extend('install');
 		const fetch = vi.fn(async () => new Response('net'));
