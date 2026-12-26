@@ -16,7 +16,7 @@ vi.mock('motion', () => ({
 	})
 }));
 
-import { foldLists } from '#lib/enhance.js';
+import { foldLists, wrapCode } from '#lib/enhance.js';
 import { watchReveals, stagger } from '#lib/reveal.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -61,6 +61,43 @@ describe('foldLists', () => {
 		foldLists(root, { keep: 1, over: 2 });
 		expect(root.querySelectorAll('button')).toHaveLength(1);
 		expect(root.querySelector('button')?.textContent).toBe('Show 2 more');
+	});
+});
+
+describe('wrapCode', () => {
+	test('only a block with long lines offers to wrap them, and a wrapped one can go back', () => {
+		const root = document.createElement('div');
+		root.innerHTML = '<pre>short</pre><pre>long</pre>';
+		const [short, long] = root.querySelectorAll('pre');
+		let content = 900;
+		Object.defineProperty(long, 'clientWidth', { value: 300 });
+		Object.defineProperty(long, 'scrollWidth', {
+			get: () => (long.classList.contains('wrapped') ? 300 : content)
+		});
+		const stop = wrapCode(root);
+		const [none, button] = root.querySelectorAll('button');
+		expect(none.hidden).toBe(true);
+		expect(short.tabIndex).toBe(-1);
+		expect(button.hidden).toBe(false);
+		expect(button).toHaveAttribute('aria-pressed', 'false');
+		expect(long.tabIndex).toBe(0);
+
+		button.click();
+		expect(long).toHaveClass('wrapped');
+		expect(button).toHaveAttribute('aria-pressed', 'true');
+		expect(button.hidden).toBe(false);
+
+		button.click();
+		expect(long).not.toHaveClass('wrapped');
+		expect(button).toHaveAttribute('aria-pressed', 'false');
+
+		// the window widens until the lines fit
+		content = 300;
+		browser.resize();
+		expect(button.hidden).toBe(true);
+
+		stop();
+		expect(browser.observers('resize')).toHaveLength(0);
 	});
 });
 

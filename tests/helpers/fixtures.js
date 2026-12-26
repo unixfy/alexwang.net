@@ -44,6 +44,12 @@ export function body(words = 600) {
 			},
 			{ type: 'code', data: { code: 'const x = 1 < 2;' } },
 			{
+				type: 'code',
+				data: {
+					code: `docker run --detach --name train ${'--env STATION=central '.repeat(8)}\n\techo done`
+				}
+			},
+			{
 				type: 'image',
 				data: {
 					file: { url: 'https://cms.alexwang.net/assets/abc-123', width: 2000, height: 1000 },

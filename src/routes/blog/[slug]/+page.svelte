@@ -9,6 +9,7 @@
 	import RideBar from '#lib/RideBar.svelte';
 	import { asset } from '#lib/blog.js';
 	import { fullDate } from '#lib/date.js';
+	import { wrapCode } from '#lib/enhance.js';
 	import { rideKeys } from '#lib/keys.js';
 
 	let { data } = $props();
@@ -98,6 +99,10 @@
 		};
 	});
 
+	/** @type {HTMLElement} */
+	let body;
+	onMount(() => wrapCode(body));
+
 	// arriving at the end of the line: the closing station's ring pulses once
 	let pulsed = false;
 	$effect(() => {
@@ -174,7 +179,7 @@
 		<!-- 40rem of text, a gap and the rail: 63rem, the width the hero image shares -->
 		<div class="xl:grid xl:grid-cols-[minmax(0,40rem)_18rem] xl:gap-20">
 			<div>
-				<div class="ride page-content-container post-body">
+				<div bind:this={body} class="ride page-content-container post-body">
 					{@html data.body}
 				</div>
 				<span bind:this={endMark} aria-hidden="true"></span>
@@ -367,11 +372,31 @@
 	.post-body :global(pre) {
 		overflow-x: auto;
 		padding: 1rem 1.25rem;
+		border: 2px solid var(--color-gray-900);
 		border-radius: 0.5rem;
 		font-size: 0.8em;
 		line-height: 1.6;
+		tab-size: 2;
 		background: var(--color-gray-900);
 		color: var(--color-gray-100);
+		/* the plate is dark by day too, so its scrollbar is */
+		color-scheme: dark;
+	}
+	:global(.dark) .post-body :global(pre) {
+		border-color: var(--color-gray-700);
+	}
+	/* where the browser can, the rest of a wrapped line is indented, so it doesn't read as a new one;
+	   3 characters, because code itself indents by 2 or 4 */
+	.post-body :global(pre.wrapped) {
+		white-space: pre-wrap;
+		text-indent: 3ch hanging each-line;
+	}
+	.post-body :global(.code-wrap:not([hidden])) {
+		display: flex;
+		margin-left: auto;
+	}
+	.post-body :global(.code-wrap:not([hidden]) + pre) {
+		margin-top: 0.5rem;
 	}
 	.post-body :global(:not(pre) > code) {
 		padding: 0.1em 0.35em;
