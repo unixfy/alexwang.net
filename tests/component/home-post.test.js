@@ -272,7 +272,7 @@ describe('a post', () => {
 		return d;
 	};
 
-	test('the post, its metadata and structured data', () => {
+	test('the post and its metadata', () => {
 		render(Post, { data: build() });
 		expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Second <post>');
 		expect(document.body).toHaveTextContent('December 27, 2025 · 4 min ride · 2 stops');
@@ -283,19 +283,10 @@ describe('a post', () => {
 		expect(screen.getAllByRole('link', { name: /Comments \(1\)/ }).length).toBeGreaterThan(0);
 		expect(screen.getByRole('region', { name: 'Comments (1)' })).toHaveTextContent('Ada');
 		expect(screen.getAllByRole('list', { name: 'Tags' }).length).toBeGreaterThan(0);
-		const ld = JSON.parse(
-			/** @type {string} */ (
-				document.head.querySelector('script[type="application/ld+json"]')?.textContent
-			).replace(/\\u003c/g, '<')
+		expect(screen.getByRole('img', { name: 'Second <post>' })).toHaveAttribute(
+			'src',
+			expect.stringContaining('/assets/img')
 		);
-		expect(ld).toMatchObject({
-			'@type': 'BlogPosting',
-			headline: 'Second <post>',
-			image: ['https://cms.alexwang.net/assets/img'],
-			keywords: 'Rail',
-			articleSection: 'Travel'
-		});
-		expect(document.head.innerHTML).not.toContain('Second <post>","');
 		expect(document.head.querySelector('meta[property="article:section"]')).toHaveAttribute(
 			'content',
 			'Travel'
@@ -325,13 +316,6 @@ describe('a post', () => {
 		expect(screen.queryByRole('list', { name: 'Tags' })).toBeNull();
 		expect(screen.getByRole('link', { name: /End of the line/ })).toHaveAttribute('href', '/blog');
 		expect(document.head.querySelector('meta[property="article:section"]')).toBeNull();
-		const ld = JSON.parse(
-			/** @type {string} */ (
-				document.head.querySelector('script[type="application/ld+json"]')?.textContent
-			)
-		);
-		expect(ld.image).toBeUndefined();
-		expect(ld.keywords).toBeUndefined();
 	});
 
 	test('one stop, and comments that failed to load', () => {

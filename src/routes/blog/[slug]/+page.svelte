@@ -18,23 +18,6 @@
 	const commentsLabel = $derived(
 		data.comments?.length ? `Comments (${data.comments.length})` : 'Comments'
 	);
-	// structured data for search engines, built from the same fallbacks as the page's own tags
-	const ld = $derived(
-		JSON.stringify({
-			'@context': 'https://schema.org',
-			'@type': 'BlogPosting',
-			headline: post.title,
-			description: data.description,
-			image: data.image ? [data.image] : undefined,
-			datePublished: post.date_published,
-			url: `https://alexwang.net/blog/${post.slug}`,
-			mainEntityOfPage: `https://alexwang.net/blog/${post.slug}`,
-			articleSection: category?.name,
-			keywords: post.tags.map((/** @type {any} */ t) => t.name).join(', ') || undefined,
-			author: { '@type': 'Person', name: 'Alex Wang', url: 'https://alexwang.net' },
-			publisher: { '@type': 'Person', name: 'Alex Wang', url: 'https://alexwang.net' }
-		}).replace(/</g, '\\u003c')
-	);
 
 	// ← and → ride the line, as on a project: previous stop (newer) and next stop (older)
 	const onKey = rideKeys(
@@ -134,7 +117,6 @@
 	<meta property="article:author" content="Alex Wang" />
 	{#if category}<meta property="article:section" content={category.name} />{/if}
 	{#each post.tags as t}<meta property="article:tag" content={t.name} />{/each}
-	{@html `<script type="application/ld+json">${ld}</script>`}
 </svelte:head>
 
 {#snippet tagList()}
@@ -179,21 +161,20 @@
 		{#if post.featured_image}
 			<img
 				src={asset(post.featured_image, 1600)}
-				alt=""
+				alt={post.title}
 				fetchpriority="high"
 				decoding="async"
 				style="view-transition-name: b-{post.slug}"
-				class="mt-10 aspect-[2/1] max-h-[min(60vh,30rem)] w-full max-w-[90rem] rounded-xl object-cover dark:brightness-90"
+				class="mt-10 aspect-[2/1] max-h-[min(60vh,30rem)] w-full max-w-[63rem] rounded-xl object-cover dark:brightness-90"
 			/>
 		{/if}
 	</header>
 
 	<div class="station pr-6 pb-16 md:pr-12">
-		<div
-			class="xl:grid xl:grid-cols-[minmax(0,75ch)_16rem] xl:gap-16 2xl:grid-cols-[minmax(0,max-content)_18rem] 2xl:gap-20"
-		>
+		<!-- 40rem of text, a gap and the rail: 63rem, the width the hero image shares -->
+		<div class="xl:grid xl:grid-cols-[minmax(0,40rem)_18rem] xl:gap-20">
 			<div>
-				<div class="ride page-content-container post-body text-xl leading-relaxed">
+				<div class="ride page-content-container post-body">
 					{@html data.body}
 				</div>
 				<span bind:this={endMark} aria-hidden="true"></span>
@@ -296,10 +277,71 @@
 </article>
 
 <style>
-	/* a photo is shown at its own proportions, never taller than the screen can hold */
-	.post-body :global(.post-figure) {
+	/* One reading column: about 67 characters of Public Sans to a line. Vertical space comes in three
+	   sizes: 1.25em between paragraphs, up to 2.5rem around figures, more above a heading than below it. */
+	.post-body {
+		max-width: 40rem;
+		font-size: clamp(1.125rem, 1.05rem + 0.35vw, 1.25rem);
+		line-height: 1.7;
+	}
+	:global(.dark) .post-body {
+		line-height: 1.75;
+	}
+	.post-body > :global(* + *) {
+		margin-top: 1.25em;
+	}
+	.post-body > :global(:where(figure, .table-scroll)) {
 		margin-block: 2.5rem;
 	}
+	.post-body > :global(:where(pre, blockquote)) {
+		margin-block: 1.75rem;
+	}
+	.post-body > :global(hr) {
+		margin-block: 3.5rem;
+	}
+	.post-body > :global(:is(h2, h3, h4)) {
+		scroll-margin-top: 2rem;
+	}
+	.post-body > :global(h2) {
+		margin-top: 3.5rem;
+		padding-top: 0;
+		font-size: 1.6em;
+	}
+	/* the station's ring sits on the heading's first line */
+	.post-body > :global(h2)::before,
+	.post-body > :global(h2)::after {
+		top: 0.6em;
+	}
+	.post-body > :global(h3) {
+		margin-top: 2.75rem;
+		font-size: 1.25em;
+	}
+	.post-body > :global(h4) {
+		margin-top: 2.25rem;
+	}
+	.post-body > :global(:is(h2, h3, h4) + *) {
+		margin-top: 1rem;
+	}
+	.post-body > :global(:is(h2, h3) + :is(h3, h4)) {
+		margin-top: 1.5rem;
+	}
+	.post-body > :global(:first-child) {
+		margin-top: 0;
+	}
+	.post-body :global(:is(ul, ol)) {
+		padding-left: 1.5em;
+	}
+	.post-body :global(ol) {
+		list-style: decimal outside;
+	}
+	.post-body :global(li + li),
+	.post-body :global(li > :is(ul, ol)) {
+		margin-top: 0.5em;
+	}
+	.post-body :global(li > ul) {
+		list-style-type: circle;
+	}
+	/* a photo is shown at its own proportions, never taller than the screen can hold */
 	.post-body :global(.post-figure img) {
 		display: block;
 		width: auto;
@@ -318,13 +360,15 @@
 	}
 	.post-body :global(.post-figure figcaption) {
 		margin-top: 0.75rem;
+		line-height: 1.5;
 		text-align: center;
+		text-wrap: balance;
 	}
 	.post-body :global(pre) {
 		overflow-x: auto;
 		padding: 1rem 1.25rem;
 		border-radius: 0.5rem;
-		font-size: 0.9em;
+		font-size: 0.8em;
 		line-height: 1.6;
 		background: var(--color-gray-900);
 		color: var(--color-gray-100);
@@ -332,15 +376,11 @@
 	.post-body :global(:not(pre) > code) {
 		padding: 0.1em 0.35em;
 		border-radius: 0.25rem;
-		font-size: 0.9em;
+		font-size: 0.875em;
 		background: var(--color-gray-200);
 	}
 	:global(.dark) .post-body :global(:not(pre) > code) {
 		background: var(--color-gray-800);
-	}
-	.post-body :global(ol) {
-		list-style: decimal outside;
-		padding-left: 1.5rem;
 	}
 	.post-body :global(.checklist) {
 		list-style: none;
@@ -350,7 +390,6 @@
 	   face, hairlines between rows, and the last row set apart when it is a total. On a phone each row
 	   becomes its own block, its cells labelled by their column. */
 	.post-body :global(.table-scroll) {
-		margin-block: 2.5rem;
 		overflow-x: auto;
 		border: 2px solid var(--color-gray-300);
 		border-radius: 1rem;
@@ -361,12 +400,12 @@
 	.post-body :global(table) {
 		width: 100%;
 		border-collapse: collapse;
-		font-size: 1.125rem;
+		font-size: 1rem;
 		line-height: 1.55;
 		font-variant-numeric: tabular-nums;
 	}
 	.post-body :global(thead th) {
-		padding: 0.9rem 1.25rem;
+		padding: 0.8rem 1rem;
 		text-align: left;
 		font-size: 0.875rem;
 		font-weight: 700;
@@ -382,7 +421,7 @@
 	}
 	.post-body :global(tbody th),
 	.post-body :global(tbody td) {
-		padding: 1.1rem 1.25rem;
+		padding: 0.9rem 1rem;
 		vertical-align: top;
 		text-align: left;
 		border-top: 1px solid var(--color-gray-300);
@@ -400,9 +439,7 @@
 	}
 	.post-body :global(tbody th) {
 		width: 22%;
-		min-width: 9rem;
 		font-family: var(--font-display);
-		font-size: 1.125rem;
 		font-weight: 700;
 	}
 	.post-body :global(tr.total th),
@@ -449,7 +486,7 @@
 		}
 		.post-body :global(tbody th),
 		.post-body :global(tbody td) {
-			padding: 0.4rem 0 0;
+			padding: 0.6rem 0 0;
 			border: 0;
 			background: transparent;
 		}
@@ -488,6 +525,10 @@
 			background: transparent;
 		}
 	}
+	.post-body :global(blockquote) {
+		padding: 1.25rem 1.5rem;
+		line-height: 1.6;
+	}
 	.post-body :global(blockquote cite) {
 		display: block;
 		margin-top: 0.4rem;
@@ -497,18 +538,5 @@
 	.post-body :global(iframe),
 	.post-body :global(video) {
 		max-width: 100%;
-	}
-	.post-body :global(h2),
-	.post-body :global(h3) {
-		scroll-margin-top: 1.5rem;
-	}
-	.post-body :global(h2) {
-		margin-top: 3rem;
-	}
-	.post-body :global(h3) {
-		margin-top: 2rem;
-		font-family: var(--font-display);
-		font-size: 1.5rem;
-		font-weight: 700;
 	}
 </style>
