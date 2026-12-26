@@ -30,3 +30,37 @@ export function foldLists(root, { keep = 8, over = 12 } = {}) {
 		list.after(button);
 	}
 }
+
+/**
+ * Give each code block with lines too long for it a "Wrap lines" toggle, and let the keyboard scroll
+ * it. The toggle comes and goes as the block's width changes; a wrapped block always keeps it.
+ * @param {HTMLElement} root
+ * @returns {() => void} stop watching the blocks' widths
+ */
+export function wrapCode(root) {
+	/** @type {(() => void)[]} */
+	const updates = [];
+	const update = () => updates.forEach((u) => u());
+	const watch = new ResizeObserver(update);
+	for (const pre of root.querySelectorAll('pre')) {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.textContent = 'Wrap lines';
+		updates.push(() => {
+			const wrapped = pre.classList.contains('wrapped');
+			const overflows = pre.scrollWidth > pre.clientWidth;
+			button.className = `code-wrap btn btn-sm ${wrapped ? 'btn-primary' : 'btn-outline'}`;
+			button.setAttribute('aria-pressed', String(wrapped));
+			button.hidden = !wrapped && !overflows;
+			pre.tabIndex = overflows ? 0 : -1;
+		});
+		button.addEventListener('click', () => {
+			pre.classList.toggle('wrapped');
+			update();
+		});
+		pre.before(button);
+		watch.observe(pre);
+	}
+	update();
+	return () => watch.disconnect();
+}
