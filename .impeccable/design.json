@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-27T02:38:06Z",
+  "generatedAt": "2026-12-27T02:40:14Z",
   "title": "Design System: alexwang.net",
   "extensions": {
     "colorMeta": {
@@ -507,7 +507,7 @@
   ],
   "narrative": {
     "northStar": "The Line Diagram",
-    "overview": "The site is one person's hub drawn as a Beck-style transit diagram. One purple trunk runs down the home page; every section is a station hung off it as a ring; the three doors (Work, Writing, Contact) are lines that continue into a living WebGL map behind the hero. By day it is ink on paper; by night it is a glowing map on near-black. Light and dark are equal citizens, switched by the .dark class on html (which also sets the matching daisyUI theme).\n\nThe type is signage: Archivo Variable set expanded and heavy for the name, a tight heavy title for each station, Public Sans Variable for everything read. Every neutral shares the brand hue (324.6), so no gray is dead. Color is rationed: purple owns the trunk, links, focus and the name; teal and amber each belong to exactly one branch.\n\nThe home page is the full expression of the world, and the interior pages inherit it. Projects, project pages, CMS pages and links are more stops on the same line: the page heading is the terminus, section headings are stations, and the page ends at a closing station that points onward. They use the same trunk, rings and type roles but drop the map. Errors and the SSH key page are the exceptions: the error page is a line that runs out, and the SSH key is a ticket.\n\nUI primitives come from daisyUI 5: buttons, the navbar and menus, badge, collapse, swap, toast, alert, skeleton and progress. They are themed by two custom themes, line (day) and line-night, which are derived from the site's own tokens, so a token change flows straight through to every primitive. The primitives are flat (depth 0, no noise), drawn with 2px borders and tight radii. The line-diagram pieces (trunk, stations, rings, terminus, the SSH ticket, the error line) stay bespoke and are not daisyUI.",
+    "overview": "The site is one person's hub drawn as a Beck-style transit diagram. One purple trunk runs down the home page; every section is a station hung off it as a ring; the three doors (Work, Writing, Contact) are lines that continue into a living WebGL map behind the hero. By day it is ink on paper; by night it is a glowing map on near-black. Light and dark are equal citizens, switched by the .dark class on html (which also sets the matching daisyUI theme).\n\nThe type is signage: Archivo Variable set expanded and heavy for the name, a tight heavy title for each station, Public Sans Variable for everything read. Every neutral shares the brand hue (324.6), so no gray is dead. Color is rationed: purple owns the trunk, links, focus and the name; teal and amber each belong to exactly one branch.\n\nThe home page is the full expression of the world, and the interior pages inherit it. Projects, project pages, CMS pages and links are more stops on the same line: the page heading is the terminus, section headings are stations, and the page ends at a closing station that points onward (a CMS page ends at its last heading). They use the same trunk, rings and type roles but drop the map. Errors and the SSH key page are the exceptions: the error page is a line that runs out, and the SSH key is a ticket.\n\nUI primitives come from daisyUI 5: buttons, the navbar and menus, badge, collapse, swap, toast, alert, skeleton, tabs, breadcrumbs, toggle and the form controls. They are themed by two custom themes, line (day) and line-night, which are derived from the site's own tokens, so a token change flows straight through to every primitive. The primitives are flat (depth 0, no noise), drawn with 2px borders and tight radii. The line-diagram pieces (trunk, stations, rings, terminus, the SSH ticket, the error line) stay bespoke and are not daisyUI.",
     "keyCharacteristics": [
       "One vertical trunk, stations as ringed nodes, content indented to a fixed content column.",
       "Octilinear geometry only in the map: 45 and 90 degree routes.",
@@ -565,7 +565,7 @@
       "Do give every effect a still equivalent: whole lit trunk, finished map frame, whole signature.",
       "Do keep light and dark equal: override colors in the .dark class, not by media query.",
       "Do keep map fades behind type (data-calm regions go to about a tenth strength).",
-      "Do open every interior page on a terminus ring and close it on an end station.",
+      "Do open every interior page on a terminus ring and close it on an end station (a CMS page's line ends at its last heading instead).",
       "Do style CMS content through semantic elements (h2, blockquote, table, hr), never per-page classes, and keep scripted enhancements optional so the content reads whole without scripts.",
       "Do keep the signal tower's shortcuts as real links with the 3D layer purely decorative, and measure station positions from the links in the DOM so labels and drawing never drift.",
       "Do reach for a daisyUI primitive before hand-rolling one, and theme it from the tokens.",
