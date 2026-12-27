@@ -158,6 +158,7 @@ test.describe('blog', () => {
 		page,
 		isMobile
 	}) => {
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
 		// a long, narrow diagram of ten numbered boxes
 		const boxes = Array.from(
 			{ length: 10 },
@@ -185,14 +186,18 @@ test.describe('blog', () => {
 		);
 		const box = async () => /** @type {any} */ (await image.boundingBox());
 		const screen = /** @type {any} */ (page.viewportSize());
+		// the picture flies in from its place in the page
+		await image.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 		const fit = await box();
-		expect(fit.width).toBeCloseTo(screen.width, 0);
+		expect(fit.width).toBeGreaterThan(screen.width * 0.9);
+		expect(fit.width).toBeLessThan(screen.width);
 		expect(fit.width / fit.height).toBeCloseTo(10, 1);
 
 		// the spot that was clicked, 80% along, stays under the pointer
-		const spot = { x: fit.width * 0.8, y: fit.height / 2 };
-		await image.click({ position: spot });
+		const spot = { x: fit.x + fit.width * 0.8 };
+		await image.click({ position: { x: spot.x - fit.x, y: fit.height / 2 } });
 		await expect.poll(async () => (await box()).width / fit.width).toBeCloseTo(2.5, 1);
+		await image.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
 		const near = await box();
 		expect((spot.x - near.x) / near.width).toBeCloseTo(0.8, 2);
 
@@ -209,6 +214,25 @@ test.describe('blog', () => {
 			await page.keyboard.press('ArrowRight');
 			await expect.poll(async () => (await box()).x).toBeLessThan(left);
 			await expect(page).toHaveURL('/blog/post-2');
+		}
+
+		if (isMobile) {
+			// two fingers spread to twice as far apart: the picture doubles and the page does not
+			const touch = await page.context().newCDPSession(page);
+			const y = near.y + near.height / 2;
+			const spread = (/** @type {string} */ type, /** @type {number} */ d) =>
+				touch.send('Input.dispatchTouchEvent', {
+					type: /** @type {any} */ (type),
+					touchPoints: [
+						{ x: screen.width / 2 - d, y, id: 0 },
+						{ x: screen.width / 2 + d, y, id: 1 }
+					]
+				});
+			await spread('touchStart', 40);
+			for (const d of [50, 60, 70, 80]) await spread('touchMove', d);
+			await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+			await expect.poll(async () => (await box()).width / near.width).toBeCloseTo(2, 1);
+			expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
 		}
 
 		await page.keyboard.press('Escape');
