@@ -404,10 +404,13 @@
 		display: flex;
 		align-items: center;
 		gap: 0.5rem;
-		padding: 0.9rem 1rem 0.5rem 0.75rem;
+		margin: 0.8rem 0.75rem 0.5rem;
+		padding: 0.125rem 0.625rem;
+		border-radius: 0.25rem;
 		font-size: 0.875rem;
 		line-height: 1.5rem;
-		color: var(--color-gray-300);
+		color: var(--color-gray-100);
+		background: color-mix(in oklch, var(--color-brand-300) 22%, var(--color-gray-900));
 		cursor: pointer;
 	}
 	.post-body :global(.code-block > label[hidden]) {
