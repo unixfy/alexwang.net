@@ -32,8 +32,9 @@ export function foldLists(root, { keep = 8, over = 12 } = {}) {
 }
 
 /**
- * Give each code block with lines too long for it a "Wrap lines" toggle, and let the keyboard scroll
- * it. The toggle comes and goes as the block's width changes; a wrapped block always keeps it.
+ * Give each code block with lines too long for it a "Wrap" toggle beside the code, and let the
+ * keyboard scroll it. The toggle comes and goes as the block's width changes; a wrapped block always
+ * keeps it.
  * @param {HTMLElement} root
  * @returns {() => void} stop watching the blocks' widths
  */
@@ -43,23 +44,25 @@ export function wrapCode(root) {
 	const update = () => updates.forEach((u) => u());
 	const watch = new ResizeObserver(update);
 	for (const pre of root.querySelectorAll('pre')) {
-		const button = document.createElement('button');
-		button.type = 'button';
-		button.textContent = 'Wrap lines';
+		const label = document.createElement('label');
+		label.innerHTML =
+			'<span>Wrap<span class="sr-only"> lines</span></span><input type="checkbox" role="switch" class="toggle toggle-xs toggle-primary">';
+		const toggle = /** @type {HTMLInputElement} */ (label.lastElementChild);
 		updates.push(() => {
-			const wrapped = pre.classList.contains('wrapped');
+			pre.classList.toggle('wrapped', toggle.checked);
 			const overflows = pre.scrollWidth > pre.clientWidth;
-			button.className = `code-wrap btn btn-sm ${wrapped ? 'btn-primary' : 'btn-outline'}`;
-			button.setAttribute('aria-pressed', String(wrapped));
-			button.hidden = !wrapped && !overflows;
+			label.hidden = !toggle.checked && !overflows;
 			pre.tabIndex = overflows ? 0 : -1;
 		});
-		button.addEventListener('click', () => {
-			pre.classList.toggle('wrapped');
-			update();
-		});
-		pre.before(button);
-		watch.observe(pre);
+		toggle.addEventListener('change', update);
+		const block = document.createElement('div');
+		block.className = 'code-block';
+		// the block is dark by day too, so the toggle wears the night theme
+		block.dataset.theme = 'line-night';
+		pre.replaceWith(block);
+		block.append(label, pre);
+		// not the pre: showing the toggle narrows it, which would set the observer off again
+		watch.observe(block);
 	}
 	update();
 	return () => watch.disconnect();

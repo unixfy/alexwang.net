@@ -68,6 +68,8 @@ describe('wrapCode', () => {
 	test('only a block with long lines offers to wrap them, and a wrapped one can go back', () => {
 		const root = document.createElement('div');
 		root.innerHTML = '<pre>short</pre><pre>long</pre>';
+		// a checkbox only reports a change while it is in the document
+		document.body.append(root);
 		const [short, long] = root.querySelectorAll('pre');
 		let content = 900;
 		Object.defineProperty(long, 'clientWidth', { value: 300 });
@@ -75,29 +77,31 @@ describe('wrapCode', () => {
 			get: () => (long.classList.contains('wrapped') ? 300 : content)
 		});
 		const stop = wrapCode(root);
-		const [none, button] = root.querySelectorAll('button');
+		const [none, label] = root.querySelectorAll('label');
+		const toggle = /** @type {HTMLInputElement} */ (label.querySelector('input'));
 		expect(none.hidden).toBe(true);
 		expect(short.tabIndex).toBe(-1);
-		expect(button.hidden).toBe(false);
-		expect(button).toHaveAttribute('aria-pressed', 'false');
+		expect(label.hidden).toBe(false);
+		expect(toggle.checked).toBe(false);
 		expect(long.tabIndex).toBe(0);
 
-		button.click();
+		toggle.click();
 		expect(long).toHaveClass('wrapped');
-		expect(button).toHaveAttribute('aria-pressed', 'true');
-		expect(button.hidden).toBe(false);
+		expect(toggle.checked).toBe(true);
+		expect(label.hidden).toBe(false);
 
-		button.click();
+		toggle.click();
 		expect(long).not.toHaveClass('wrapped');
-		expect(button).toHaveAttribute('aria-pressed', 'false');
+		expect(toggle.checked).toBe(false);
 
 		// the window widens until the lines fit
 		content = 300;
 		browser.resize();
-		expect(button.hidden).toBe(true);
+		expect(label.hidden).toBe(true);
 
 		stop();
 		expect(browser.observers('resize')).toHaveLength(0);
+		root.remove();
 	});
 });
 
