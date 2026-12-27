@@ -16,7 +16,7 @@ vi.mock('motion', () => ({
 	})
 }));
 
-import { foldLists } from '#lib/enhance.js';
+import { foldLists, wrapCode } from '#lib/enhance.js';
 import { watchReveals, stagger } from '#lib/reveal.js';
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
@@ -61,6 +61,47 @@ describe('foldLists', () => {
 		foldLists(root, { keep: 1, over: 2 });
 		expect(root.querySelectorAll('button')).toHaveLength(1);
 		expect(root.querySelector('button')?.textContent).toBe('Show 2 more');
+	});
+});
+
+describe('wrapCode', () => {
+	test('only a block with long lines offers to wrap them, and a wrapped one can go back', () => {
+		const root = document.createElement('div');
+		root.innerHTML = '<pre>short</pre><pre>long</pre>';
+		// a checkbox only reports a change while it is in the document
+		document.body.append(root);
+		const [short, long] = root.querySelectorAll('pre');
+		let content = 900;
+		Object.defineProperty(long, 'clientWidth', { value: 300 });
+		Object.defineProperty(long, 'scrollWidth', {
+			get: () => (long.classList.contains('wrapped') ? 300 : content)
+		});
+		const stop = wrapCode(root);
+		const [none, label] = root.querySelectorAll('label');
+		const toggle = /** @type {HTMLInputElement} */ (label.querySelector('input'));
+		expect(none.hidden).toBe(true);
+		expect(short.tabIndex).toBe(-1);
+		expect(label.hidden).toBe(false);
+		expect(toggle.checked).toBe(false);
+		expect(long.tabIndex).toBe(0);
+
+		toggle.click();
+		expect(long).toHaveClass('wrapped');
+		expect(toggle.checked).toBe(true);
+		expect(label.hidden).toBe(false);
+
+		toggle.click();
+		expect(long).not.toHaveClass('wrapped');
+		expect(toggle.checked).toBe(false);
+
+		// the window widens until the lines fit
+		content = 300;
+		browser.resize();
+		expect(label.hidden).toBe(true);
+
+		stop();
+		expect(browser.observers('resize')).toHaveLength(0);
+		root.remove();
 	});
 });
 

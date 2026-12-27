@@ -1,8 +1,8 @@
 import { goto } from '$app/navigation';
 
 /**
- * ← and → ride the line: a keydown handler that goes to the previous or next stop. Typing in a field
- * and keys held with a modifier are left alone.
+ * ← and → ride the line: a keydown handler that goes to the previous or next stop. Typing in a field,
+ * scrolling a code block and keys held with a modifier are left alone.
  * @param {() => string | null | undefined} back where ← goes, read when the key is pressed
  * @param {() => string | null | undefined} on where → goes
  * @returns {(e: KeyboardEvent) => void}
@@ -10,7 +10,8 @@ import { goto } from '$app/navigation';
 export const rideKeys = (back, on) => (e) => {
 	if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
 	const t = e.target;
-	if (t instanceof HTMLElement && t.closest('input, textarea, select, [contenteditable]')) return;
+	if (t instanceof HTMLElement && t.closest('input, textarea, select, pre, [contenteditable]'))
+		return;
 	const to = e.key === 'ArrowLeft' ? back() : e.key === 'ArrowRight' ? on() : null;
 	if (to) goto(to);
 };
