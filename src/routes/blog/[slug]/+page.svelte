@@ -387,19 +387,27 @@
 		line-height: 1.6;
 		tab-size: 2;
 	}
-	/* the wrap toggle sits level with the first line and never covers code: beside a block that
-	   scrolls, and floated in the corner of a wrapped one, whose later lines take the full width */
-	.post-body :global(.code-block:not(:has(.wrapped))) {
-		display: flex;
-		align-items: flex-start;
+	/* the wrap toggle sits in the corner, level with the first line. A wrapped block flows around it;
+	   one that scrolls passes under it, with room at the end to bring the first line out */
+	.post-body :global(.code-block) {
+		position: relative;
 	}
 	.post-body :global(.code-block > pre) {
-		flex: 1;
-		min-width: 0;
 		border: 0;
 	}
+	.post-body :global(.code-block > label:not([hidden]) + pre:not(.wrapped)) {
+		padding-right: 7.5rem;
+	}
+	.post-body :global(.code-block:not(:has(.wrapped)) > label) {
+		position: absolute;
+		top: 0;
+		right: 0;
+		/* the plate's colour either side, so no slivers of code show around the chip */
+		box-shadow:
+			0.75rem 0 var(--color-gray-900),
+			-0.5rem 0 var(--color-gray-900);
+	}
 	.post-body :global(.code-block > label) {
-		order: 1;
 		float: right;
 		display: flex;
 		align-items: center;
