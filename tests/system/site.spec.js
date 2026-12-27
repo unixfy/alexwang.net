@@ -154,6 +154,85 @@ test.describe('blog', () => {
 		expect(await overflow()).toBeGreaterThan(0);
 	});
 
+	test('an image opens full screen and zooms in where it is clicked', async ({
+		page,
+		isMobile
+	}) => {
+		await page.emulateMedia({ reducedMotion: 'no-preference' });
+		// a long, narrow diagram
+		await page.route('https://cms.alexwang.net/assets/abc-123**', (r) =>
+			r.fulfill({
+				body: `<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="200"/>`,
+				contentType: 'image/svg+xml'
+			})
+		);
+		await page.goto('/blog/post-2');
+		const button = page.getByRole('button', { name: 'Enlarge image: A train' });
+		await button.scrollIntoViewIfNeeded();
+		await expect
+			.poll(() => button.locator('img').evaluate((el) => /** @type {any} */ (el).naturalWidth))
+			.toBe(2000);
+		await button.click();
+		const dialog = page.getByRole('dialog', { name: 'Enlarged image' });
+		const image = dialog.getByRole('img', { name: 'A train' });
+		await expect(image).toHaveAttribute(
+			'src',
+			'https://cms.alexwang.net/assets/abc-123?format=webp'
+		);
+		const box = async () => /** @type {any} */ (await image.boundingBox());
+		const screen = /** @type {any} */ (page.viewportSize());
+		// the picture flies in from its place in the page
+		await image.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+		const fit = await box();
+		expect(fit.width).toBeGreaterThan(screen.width * 0.9);
+		expect(fit.width).toBeLessThan(screen.width);
+		expect(fit.width / fit.height).toBeCloseTo(10, 1);
+
+		// the spot that was clicked, 80% along, stays under the pointer
+		const spot = { x: fit.x + fit.width * 0.8 };
+		await image.click({ position: { x: spot.x - fit.x, y: fit.height / 2 } });
+		await expect.poll(async () => (await box()).width / fit.width).toBeCloseTo(2.5, 1);
+		await image.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+		const near = await box();
+		expect((spot.x - near.x) / near.width).toBeCloseTo(0.8, 2);
+
+		if (!isMobile) {
+			const y = near.y + near.height / 2;
+			await page.mouse.move(400, y);
+			await page.mouse.down();
+			await page.mouse.move(700, y, { steps: 5 });
+			await page.mouse.up();
+			expect((await box()).x).toBeCloseTo(near.x + 300, 0);
+			expect((await box()).width).toBeCloseTo(near.width, 0);
+			const left = (await box()).x;
+			await dialog.getByRole('region', { name: 'Image' }).focus();
+			await page.keyboard.press('ArrowRight');
+			await expect.poll(async () => (await box()).x).toBeLessThan(left);
+			await expect(page).toHaveURL('/blog/post-2');
+		} else {
+			// two fingers spread to twice as far apart: the picture doubles and the page does not
+			const touch = await page.context().newCDPSession(page);
+			const y = near.y + near.height / 2;
+			const spread = (/** @type {string} */ type, /** @type {number} */ d) =>
+				touch.send('Input.dispatchTouchEvent', {
+					type: /** @type {any} */ (type),
+					touchPoints: [
+						{ x: screen.width / 2 - d, y, id: 0 },
+						{ x: screen.width / 2 + d, y, id: 1 }
+					]
+				});
+			await spread('touchStart', 40);
+			for (const d of [50, 60, 70, 80]) await spread('touchMove', d);
+			await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+			await expect.poll(async () => (await box()).width / near.width).toBeCloseTo(2, 1);
+			expect(await page.evaluate(() => window.visualViewport?.scale)).toBe(1);
+		}
+
+		await page.keyboard.press('Escape');
+		await expect(dialog).toBeHidden();
+		await expect(button).toBeFocused();
+	});
+
 	test('a comment is checked, posted as a draft and acknowledged', async ({ page, request }) => {
 		await page.goto('/blog/post-1');
 		const comments = page.getByRole('region', { name: /Comments/ });

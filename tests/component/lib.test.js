@@ -15,6 +15,14 @@ const tw = vi.hoisted(() => ({
 }));
 vi.mock('../../src/lib/tower.js', () => ({ startTower: tw.start }));
 
+const motion = vi.hoisted(() => ({
+	animate: vi.fn(() => ({ stop: vi.fn(), finished: Promise.resolve() }))
+}));
+vi.mock('motion', async (importOriginal) => ({
+	.../** @type {any} */ (await importOriginal()),
+	animate: motion.animate
+}));
+
 import CopyButton from '#lib/CopyButton.svelte';
 import Footer from '#lib/Footer.svelte';
 import Station from '#lib/Station.svelte';
@@ -26,6 +34,10 @@ import RideBar from '#lib/RideBar.svelte';
 import Network from '#lib/Network.svelte';
 import Tower from '#lib/Tower.svelte';
 import Navbar from '#lib/Navbar.svelte';
+import Lightbox from '#lib/Lightbox.svelte';
+import { enlargeImages } from '#lib/enhance.js';
+import { rideKeys } from '#lib/keys.js';
+import { goto } from '../helpers/app.svelte.js';
 
 const posts = [
 	{
@@ -372,5 +384,221 @@ describe('Navbar', () => {
 		expect(start).toHaveBeenCalledTimes(1);
 		// @ts-ignore
 		delete document.startViewTransition;
+	});
+});
+
+describe('Lightbox', () => {
+	const CMS_IMAGE = 'https://cms.alexwang.net/assets/a?format=webp&width=1600';
+
+	/** @param {string} src */
+	function setup(src, { alt = '', width = 1600 } = {}) {
+		motion.animate.mockClear();
+		// jsdom has no modal dialogs and lays nothing out
+		HTMLDialogElement.prototype.showModal = function () {
+			this.open = true;
+		};
+		HTMLDialogElement.prototype.close = function () {
+			this.open = false;
+			this.dispatchEvent(new Event('close'));
+		};
+		Element.prototype.scrollTo = /** @type {any} */ (vi.fn());
+		/** @type {HTMLImageElement[]} */
+		const loads = [];
+		vi.stubGlobal('Image', function () {
+			const img = document.createElement('img');
+			loads.push(img);
+			return img;
+		});
+		const { component } = render(Lightbox);
+		const root = document.createElement('div');
+		root.innerHTML = `<figure class="post-figure"><img src="${src}" alt="${alt}"></figure><img src="/x">`;
+		const img = /** @type {HTMLImageElement} */ (root.querySelector('img'));
+		Object.defineProperty(img, 'naturalWidth', { value: width });
+		Object.defineProperty(img, 'naturalHeight', { value: 200 });
+		img.getBoundingClientRect = () => new DOMRect(100, 300, 400, 40);
+		enlargeImages(root, component.open);
+		const buttons = root.querySelectorAll('button');
+		expect(buttons).toHaveLength(1);
+		const dialog = /** @type {HTMLDialogElement} */ (document.querySelector('dialog'));
+		const picture = /** @type {HTMLImageElement} */ (dialog.querySelector('img'));
+		const frame = /** @type {HTMLElement} */ (picture.parentElement);
+		const zoom = () => Number(frame.style.getPropertyValue('--zoom'));
+		picture.getBoundingClientRect = () => new DOMRect(0, 0, 800 * zoom(), 100 * zoom());
+		const view = /** @type {HTMLElement} */ (frame.parentElement);
+		return { button: buttons[0], img, dialog, picture, view, zoom, loads };
+	}
+
+	test('opens with the page’s copy, then shows the full-size one', async () => {
+		const { button, dialog, picture, loads } = setup(CMS_IMAGE, { alt: 'A map' });
+		expect(button).toHaveAttribute('aria-label', 'Enlarge image: A map');
+		button.click();
+		await tick();
+		expect(dialog.open).toBe(true);
+		expect(picture.src).toBe(CMS_IMAGE);
+		expect(picture.alt).toBe('A map');
+		loads[0].onload?.(new Event('load'));
+		await tick();
+		expect(picture.src).toBe('https://cms.alexwang.net/assets/a?format=webp');
+		// a second, late answer changes nothing
+		loads[0].src = 'https://cms.alexwang.net/late';
+		loads[0].onload?.(new Event('load'));
+		await tick();
+		expect(picture.src).toBe('https://cms.alexwang.net/assets/a?format=webp');
+	});
+
+	test('an image from elsewhere is used as it is; one that did not load stays shut', () => {
+		const elsewhere = setup('https://elsewhere.example/i.png');
+		expect(elsewhere.button).toHaveAttribute('aria-label', 'Enlarge image');
+		elsewhere.button.click();
+		expect(elsewhere.dialog.open).toBe(true);
+		expect(elsewhere.loads).toHaveLength(0);
+		elsewhere.dialog.remove();
+
+		const broken = setup(CMS_IMAGE, { width: 0 });
+		broken.button.click();
+		expect(broken.dialog.open).toBe(false);
+	});
+
+	test('a click zooms at that spot and back; the buttons step within limits', async () => {
+		const { button, dialog, picture, view, zoom } = setup(CMS_IMAGE);
+		button.click();
+		await fireEvent.click(picture, { clientX: 400, clientY: 50 });
+		await tick();
+		expect(zoom()).toBe(2.5);
+		// 400 across is now 1000 across: scrolled so it stays under the pointer
+		expect(view.scrollLeft).toBe(600);
+		expect(view.scrollTop).toBe(75);
+		await fireEvent.click(picture);
+		expect(zoom()).toBe(1);
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+		expect(zoom()).toBe(1);
+		for (let i = 0; i < 6; i++)
+			await fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+		expect(zoom()).toBe(8);
+
+		await fireEvent.click(view);
+		await vi.waitFor(() => expect(dialog.open).toBe(false));
+		button.click();
+		await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+		await vi.waitFor(() => expect(dialog.open).toBe(false));
+	});
+
+	test('the picture flies out of its place in the page and back into it', async () => {
+		const { button, img, dialog, picture, zoom } = setup(CMS_IMAGE);
+		const frames = () => /** @type {any} */ (motion.animate.mock.lastCall)[1];
+		button.click();
+		// 400 by 40 on the page against 800 by 100: half the size, with the rest cropped away
+		const there = 'translate(-100px, 270px) scale(0.5)';
+		const crop = 'inset(10px 0px round 32px)';
+		const here = 'translate(0px, 0px) scale(1)';
+		expect(frames()).toEqual({
+			transform: [there, here],
+			clipPath: [crop, 'inset(0px 0px round 0px)']
+		});
+		expect(img.style.visibility).toBe('hidden');
+
+		const cancel = new Event('cancel', { cancelable: true });
+		dialog.dispatchEvent(cancel);
+		expect(cancel.defaultPrevented).toBe(true);
+		expect(frames().transform).toEqual([here, there]);
+		// on its way out nothing else moves it
+		const flights = motion.animate.mock.calls.length;
+		dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+		await fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+		expect(motion.animate.mock.calls.length).toBe(flights);
+		expect(zoom()).toBe(1);
+		await vi.waitFor(() => expect(dialog.open).toBe(false));
+		expect(img.style.visibility).toBe('');
+		expect(picture.style.transform).toBe('');
+	});
+
+	test('under reduced motion nothing flies', async () => {
+		browser.media.reduce = true;
+		const { button, dialog, picture, zoom } = setup(CMS_IMAGE);
+		button.click();
+		await fireEvent.click(picture);
+		expect(zoom()).toBe(2.5);
+		await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+		await vi.waitFor(() => expect(dialog.open).toBe(false));
+		expect(motion.animate).not.toHaveBeenCalled();
+	});
+
+	test('a pinch, by touch or trackpad, zooms the picture and not the page', async () => {
+		const { button, dialog, view, picture, zoom } = setup(CMS_IMAGE);
+		button.click();
+		const touch = (/** @type {string} */ type, /** @type {number[]} */ ...xs) => {
+			const e = Object.assign(new Event(type, { bubbles: true, cancelable: true }), {
+				touches: xs.map((x) => ({ clientX: x, clientY: 50 }))
+			});
+			picture.dispatchEvent(e);
+			return e.defaultPrevented;
+		};
+		const wheel = (/** @type {boolean} */ ctrlKey, deltaY = -100) => {
+			const e = new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey, deltaY });
+			picture.dispatchEvent(e);
+			return e.defaultPrevented;
+		};
+		// one finger is left to scroll
+		expect(touch('touchstart', 300)).toBe(false);
+		expect(touch('touchstart', 300, 500)).toBe(true);
+		expect(zoom()).toBe(1);
+		expect(touch('touchmove', 200, 600)).toBe(true);
+		expect(zoom()).toBe(2);
+		// the middle of the pinch, 400 across, is now 800 across
+		expect(view.scrollLeft).toBe(400);
+		await fireEvent.click(picture);
+		expect(zoom()).toBe(2);
+		// fingers on one spot do not divide by zero
+		touch('touchstart', 300, 300);
+		touch('touchmove', 300, 301);
+		expect(zoom()).toBe(2);
+
+		expect(wheel(false)).toBe(false);
+		expect(zoom()).toBe(2);
+		expect(wheel(true)).toBe(true);
+		expect(zoom()).toBeCloseTo(2 * Math.E);
+
+		const before = zoom();
+		dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
+		expect(touch('touchmove', 100, 700)).toBe(true);
+		expect(wheel(true)).toBe(true);
+		expect(zoom()).toBe(before);
+		await vi.waitFor(() => expect(dialog.open).toBe(false));
+	});
+
+	test('a mouse drags the picture without zooming it; other pointers scroll natively', async () => {
+		const { button, picture, view, zoom } = setup(CMS_IMAGE);
+		button.click();
+		const send = (/** @type {string} */ type, /** @type {any} */ init) =>
+			fireEvent(
+				picture,
+				Object.assign(new MouseEvent(type, { bubbles: true, ...init }), {
+					pointerType: init.pointerType ?? 'mouse'
+				})
+			);
+		await send('pointerdown', { clientX: 100, clientY: 50, buttons: 1 });
+		await send('pointermove', { clientX: 50, clientY: 50, buttons: 1, pointerType: 'touch' });
+		await send('pointermove', { clientX: 50, clientY: 50, buttons: 0 });
+		await send('pointermove', { clientX: 98, clientY: 50, buttons: 1 });
+		expect(view.scrollTo).not.toHaveBeenCalled();
+		await send('pointermove', { clientX: 60, clientY: 40, buttons: 1 });
+		expect(view.scrollTo).toHaveBeenLastCalledWith(40, 10);
+		await fireEvent.click(picture);
+		expect(zoom()).toBe(1);
+	});
+
+	test('← and → do not leave the post while it is open', () => {
+		const { button, dialog } = setup(CMS_IMAGE);
+		const onKey = rideKeys(
+			() => '/back',
+			() => '/on'
+		);
+		button.click();
+		onKey(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+		expect(goto).not.toHaveBeenCalled();
+		dialog.close();
+		onKey(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+		expect(goto).toHaveBeenCalledWith('/on');
 	});
 });
