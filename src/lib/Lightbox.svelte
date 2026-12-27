@@ -4,8 +4,6 @@
 	import { prefersReducedMotion } from 'svelte/motion';
 	import { CMS } from '#lib/url.js';
 
-	const MAX = 8;
-
 	/** @type {HTMLDialogElement} */
 	let dialog;
 	/** @type {HTMLElement} */
@@ -46,23 +44,22 @@
 		};
 	}
 
-	const originRadius = () => parseFloat(getComputedStyle(origin).borderRadius) || 0;
+	// 16: the corners an image in a post has
+	const slot = () => over(origin.getBoundingClientRect(), 16);
 
 	/**
-	 * Fly the landed picture between two poses.
+	 * Fly the landed picture between two poses; without `to`, to where its layout puts it.
 	 * @param {ReturnType<typeof over>} from
-	 * @param {ReturnType<typeof over>} to
 	 * @param {number} duration
 	 */
-	function fly(from, to, duration) {
+	function fly(from, duration, to = over(picture.getBoundingClientRect())) {
+		if (prefersReducedMotion.current) return;
 		flight = animate(
 			picture,
 			{ transform: [from.transform, to.transform], clipPath: [from.clipPath, to.clipPath] },
 			{ duration, ease: [0.16, 1, 0.3, 1] }
 		);
 	}
-
-	const home = () => over(picture.getBoundingClientRect());
 
 	/**
 	 * Show an image from the page over the whole screen.
@@ -87,10 +84,7 @@
 		}
 
 		flushSync();
-		land();
-		if (prefersReducedMotion.current)
-			flight = animate(picture, { opacity: [0, 1] }, { duration: 0.2 });
-		else fly(over(origin.getBoundingClientRect(), originRadius()), home(), 0.6);
+		fly(slot(), 0.6);
 		// the picture has left the page, which shows through behind it
 		origin.style.visibility = 'hidden';
 	}
@@ -99,10 +93,7 @@
 	async function shut() {
 		if (leaving) return;
 		leaving = true;
-		const seen = land();
-		if (prefersReducedMotion.current)
-			flight = animate(picture, { opacity: [1, 0] }, { duration: 0.15 });
-		else fly(over(seen), over(origin.getBoundingClientRect(), originRadius()), 0.4);
+		fly(over(land()), 0.4, slot());
 		await flight?.finished;
 		dialog.close();
 	}
@@ -115,33 +106,23 @@
 	}
 
 	/**
-	 * Zoom at once, moving the point of the picture seen at x, y to toX, toY.
+	 * Zoom, keeping the point of the picture seen at x, y in place. A pinch passes where its fingers
+	 * have moved to: the point goes there at once, where anything else glides.
 	 * @param {number} to
 	 * @param {number} x
 	 * @param {number} y
-	 * @returns {DOMRect} where the picture was seen until now
+	 * @param {{ x: number, y: number }} [held]
 	 */
-	function zoomAt(to, x, y, toX = x, toY = y) {
+	function zoomTo(to, x, y, held) {
+		if (leaving) return;
 		const before = land();
-		zoom = Math.min(MAX, Math.max(1, to));
+		zoom = Math.min(8, Math.max(1, to));
 		flushSync();
 		const after = picture.getBoundingClientRect();
 		const scale = after.width / before.width;
-		view.scrollLeft += after.left + (x - before.left) * scale - toX;
-		view.scrollTop += after.top + (y - before.top) * scale - toY;
-		return before;
-	}
-
-	/**
-	 * Zoom, gliding there.
-	 * @param {number} to
-	 * @param {number} x
-	 * @param {number} y
-	 */
-	function zoomTo(to, x, y) {
-		if (leaving) return;
-		const before = zoomAt(to, x, y);
-		if (!prefersReducedMotion.current) fly(over(before), home(), 0.5);
+		view.scrollLeft += after.left + (x - before.left) * scale - (held?.x ?? x);
+		view.scrollTop += after.top + (y - before.top) * scale - (held?.y ?? y);
+		if (!held) fly(over(before), 0.5);
 	}
 
 	/** @param {number} factor */
@@ -174,21 +155,19 @@
 	// touch listeners are passive, and a passive one cannot stop the browser's zoom.
 	onMount(() => {
 		let last = { x: 0, y: 0, apart: 1 };
-		const fingers = (/** @type {TouchEvent} */ { touches: [a, b] }) => ({
-			x: (a.clientX + b.clientX) / 2,
-			y: (a.clientY + b.clientY) / 2,
-			apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1
-		});
 		/** @param {TouchEvent} e */
 		const touch = (e) => {
 			if (e.touches.length !== 2) return;
 			e.preventDefault();
-			const now = fingers(e);
-			if (e.type === 'touchmove' && !leaving) {
-				// lifting the fingers is not a tap
-				dragged = true;
-				zoomAt((zoom * now.apart) / last.apart, last.x, last.y, now.x, now.y);
-			}
+			// lifting the fingers is not a tap
+			dragged = true;
+			const [a, b] = e.touches;
+			const now = {
+				x: (a.clientX + b.clientX) / 2,
+				y: (a.clientY + b.clientY) / 2,
+				apart: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) || 1
+			};
+			if (e.type === 'touchmove') zoomTo((zoom * now.apart) / last.apart, last.x, last.y, now);
 			last = now;
 		};
 		view.addEventListener('touchstart', touch, { passive: false });
@@ -199,7 +178,7 @@
 			(e) => {
 				if (!e.ctrlKey) return;
 				e.preventDefault();
-				if (!leaving) zoomAt(zoom * Math.exp(-e.deltaY / 100), e.clientX, e.clientY);
+				zoomTo(zoom * Math.exp(-e.deltaY / 100), e.x, e.y, e);
 			},
 			{ passive: false }
 		);
@@ -211,6 +190,12 @@
 		if (e.target !== picture) shut();
 		else zoomTo(zoom > 1 ? 1 : 2.5, e.clientX, e.clientY);
 	}
+
+	const controls = [
+		{ icon: 'fa-magnifying-glass-minus', label: 'Zoom out', onclick: () => step(1 / 1.6) },
+		{ icon: 'fa-magnifying-glass-plus', label: 'Zoom in', onclick: () => step(1.6) },
+		{ icon: 'fa-xmark', label: 'Close', onclick: shut }
+	];
 </script>
 
 <dialog
@@ -243,27 +228,14 @@
 		</div>
 	</div>
 	<div class="controls">
-		<button type="button" class="btn btn-square group" onclick={() => step(1 / 1.6)}>
-			<i
-				class="fa-solid fa-magnifying-glass-minus transition-transform group-hover:scale-85 motion-reduce:transition-none"
-				aria-hidden="true"
-			></i>
-			<span class="sr-only">Zoom out</span>
-		</button>
-		<button type="button" class="btn btn-square group" onclick={() => step(1.6)}>
-			<i
-				class="fa-solid fa-magnifying-glass-plus transition-transform group-hover:scale-120 motion-reduce:transition-none"
-				aria-hidden="true"
-			></i>
-			<span class="sr-only">Zoom in</span>
-		</button>
-		<button type="button" class="btn btn-square group" onclick={shut}>
-			<i
-				class="fa-solid fa-xmark transition-transform group-hover:rotate-90 motion-reduce:transition-none"
-				aria-hidden="true"
-			></i>
-			<span class="sr-only">Close</span>
-		</button>
+		{#each controls as { icon, label, onclick }, i}
+			<button type="button" class="btn btn-square group" aria-label={label} style:--i={i} {onclick}>
+				<i
+					class="fa-solid {icon} transition-transform group-hover:scale-120 motion-reduce:transition-none"
+					aria-hidden="true"
+				></i>
+			</button>
+		{/each}
 	</div>
 </dialog>
 
@@ -273,20 +245,13 @@
 		height: 100dvh;
 		max-width: none;
 		max-height: none;
-		overflow: hidden;
 		/* one finger scrolls; the browser's own pinch and double-tap zoom would enlarge the page */
 		touch-action: pan-x pan-y;
 		background: none;
 		color: var(--color-base-content);
 	}
-	.lightbox::backdrop {
-		background: none;
-	}
 	/* the page stays in sight behind the picture, dimmed and out of focus */
-	.lightbox::before {
-		content: '';
-		position: absolute;
-		inset: 0;
+	.lightbox::backdrop {
 		background: color-mix(in oklch, var(--color-base-100) 40%, transparent);
 		backdrop-filter: blur(6px);
 		transition: opacity 0.45s ease-out;
@@ -342,18 +307,10 @@
 		transition:
 			opacity 0.3s ease-out,
 			translate 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-	}
-	.controls button:nth-child(1) {
-		transition-delay: 0.12s;
-	}
-	.controls button:nth-child(2) {
-		transition-delay: 0.18s;
-	}
-	.controls button:nth-child(3) {
-		transition-delay: 0.24s;
+		transition-delay: calc(0.12s + var(--i) * 0.06s);
 	}
 	@starting-style {
-		.lightbox[open]::before,
+		.lightbox[open]::backdrop,
 		.lightbox[open] .controls button {
 			opacity: 0;
 		}
@@ -367,7 +324,7 @@
 	.leaving .view {
 		outline: none;
 	}
-	.leaving::before,
+	.leaving::backdrop,
 	.leaving .controls button {
 		opacity: 0;
 		transition-duration: 0.3s;
@@ -379,11 +336,6 @@
 	@media (prefers-reduced-motion: reduce) {
 		.controls button {
 			translate: none !important;
-			transition: opacity 0.15s ease-out;
-			transition-delay: 0s !important;
-		}
-		.lightbox::before {
-			transition-duration: 0.15s;
 		}
 	}
 </style>
