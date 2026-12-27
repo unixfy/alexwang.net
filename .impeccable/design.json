@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-10-23T20:00:00Z",
+  "generatedAt": "2026-12-27T02:38:06Z",
   "title": "Design System: alexwang.net",
   "extensions": {
     "colorMeta": {
@@ -93,11 +93,11 @@
       },
       "group": {
         "displayName": "Group",
-        "purpose": "Sub-heads inside a station."
+        "purpose": "The parts of a station (Employment, Education, Projects, Certifications, Recognition), each a small station with its own ring and stub."
       },
       "item": {
         "displayName": "Item",
-        "purpose": "List titles for projects, posts and destinations."
+        "purpose": "Titles of the main entries: employers, schools, projects, posts, destinations."
       },
       "lede": {
         "displayName": "Lede",
@@ -109,14 +109,29 @@
       },
       "meta": {
         "displayName": "Meta",
-        "purpose": "Dates and references."
+        "purpose": "Dates and references, in tabular numerals."
       }
     },
     "shadows": [
       {
         "name": "none",
         "value": "none",
-        "purpose": "The line-diagram surfaces are flat. Night depth comes from shader bloom on pulsing routes (0.35 strength at 7px sigma), not box-shadow. The build carries no box-shadow or drop-shadow anywhere; interior edges are borders. daisyUI themes set --depth 0 and --noise 0, so buttons, alerts and menus are flat as well."
+        "purpose": "Surfaces are flat: no elevation shadows anywhere, and daisyUI themes set --depth 0 and --noise 0. Night depth comes from shader bloom on pulsing routes (0.35 strength at 7px sigma). box-shadow appears only as a flat, unblurred ring or fill, listed here."
+      },
+      {
+        "name": "you-are-here-halo",
+        "value": "0 0 0 0.25rem color-mix(in oklch, var(--color-brand-600) 22%, transparent)",
+        "purpose": "Halo on the current stop of a post's route (rail and phone bar); brand-300 at 24% at night."
+      },
+      {
+        "name": "stop-breathe",
+        "value": "0 0 0 0 to 0 0 0 0.75rem color-mix(in oklch, var(--line-work) 55% to 0%, transparent)",
+        "purpose": "The ring around the entry that is still running, animated; absent under reduced motion."
+      },
+      {
+        "name": "wrap-chip-mask",
+        "value": "0.75rem 0 var(--color-gray-900), -0.5rem 0 var(--color-gray-900)",
+        "purpose": "Extends the code plate's colour either side of the Wrap chip so no slivers of code show beside it."
       }
     ],
     "motion": [
@@ -127,8 +142,8 @@
       },
       {
         "name": "train-ride",
-        "value": "top from 50vh to 100%, linear, scroll(root)",
-        "purpose": "The vehicle rides the lit edge on the same scroll range as the trunk. display:none unless supported and motion allowed."
+        "value": "top from 50vh to calc(100% - var(--trunk-end, 2rem)), linear, scroll(root)",
+        "purpose": "The vehicle rides the lit edge on the same scroll range as the trunk and stops at the end of the line. display:none unless supported and motion allowed."
       },
       {
         "name": "signature-wipe",
@@ -182,18 +197,13 @@
       },
       {
         "name": "shared-image-morph",
-        "value": "view-transition-name: p-{slug} on the project image in the list and on the project page",
-        "purpose": "A project picture travels from its list tile to the project page. Tiles with no image have no name."
-      },
-      {
-        "name": "project-tile-hover",
-        "value": "filter transition 200ms, brightness 1.1 on group hover; none under reduced motion",
-        "purpose": "Affordance on project tiles, with title underline."
+        "value": "view-transition-name: p-{slug} on project images, b-{slug} on post images",
+        "purpose": "A picture travels from its card or home-page row to its page. Entries with no image have no name."
       },
       {
         "name": "route-strip-current",
-        "value": "scroll listener (rAF-throttled, passive): the current stop is the last h2 whose top is above 45% of the viewport height, the first until then; sets aria-current=location on the matching menu link",
-        "purpose": "Marks the stop nearest the reading position as the active (brand purple) menu item. The small-screen collapse-arrow is drawn by daisyUI; no hand-made chevron."
+        "value": "IntersectionObserver, rootMargin -45% 0px -54% 0px; the heading that crosses the band stays current until the next arrives, the first until then; sets aria-current=location",
+        "purpose": "Marks the stop at the reading line on a CMS page. Nothing listens to scroll."
       },
       {
         "name": "copy-toast",
@@ -202,39 +212,90 @@
       },
       {
         "name": "signal-tower",
-        "value": "three.js orthographic scene: yaw 0.55 + sin(t*0.4)*0.07 + (overall-0.5)*0.5 + lean; train eases toward the reading line (exp 9/s); active ring scale 1.45, hot ring 1.2 (both 1.74); pulses fall at 0.9 units/s and vanish 0.15 above the train",
+        "value": "three.js orthographic scene: yaw 0.3 + sin(t*0.4)*0.06 + (overall-0.5)*0.9 + lean (0.12 while a link is hot); train eases toward the reading line (exp 9/s); active ring scale 1.3, hot ring 1.12; pulses fall at 0.9 units/s and vanish 0.15 above the train",
         "purpose": "The home-page rail mirrors scroll position as a lit spine and train. Reduced motion: no ambient sine, no pulses, eased values snap, redrawn on demand."
       },
       {
-        "name": "train-ride-end",
-        "value": "left-hand .train top from 50vh to calc(100% - 2rem)",
-        "purpose": "The marker ends its ride just short of the page end."
+        "name": "card-image-hover",
+        "value": "scale 1.05 over 500ms (700ms on the blog's lead story), clipped by the rounded frame; none under reduced motion",
+        "purpose": "Affordance on project and post cards, with the title underline."
+      },
+      {
+        "name": "reveal",
+        "value": "Motion inView + animate: opacity 0 to 1 and translateY(26px) to 0, 0.7s, cubic-bezier(0.2, 0.7, 0.2, 1), delay from --d (80ms per column; 50ms per block of CMS prose, up to 5), margin 0px 0px -8% 0px",
+        "purpose": "Parts of a page rise in once as they enter view (src/lib/reveal.js). The hidden state exists only under .js and never under reduced motion."
+      },
+      {
+        "name": "stop-breathe",
+        "value": "2.4s ease-out infinite, box-shadow ring 0 to 0.75rem",
+        "purpose": "The entry still running breathes on the trunk; no-preference motion only."
+      },
+      {
+        "name": "ride-stop",
+        "value": "background and border 0.25s ease-out; ring scale to 1.3 over 0.4s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "A post's route lights stop by stop; transition none under reduced motion."
+      },
+      {
+        "name": "ride-bar",
+        "value": "translate 0 100% to 0 over 0.4s cubic-bezier(0.16, 1, 0.3, 1); its progress line is scaleX on scroll(root block), with a 0.4s transition where unsupported",
+        "purpose": "The phone route bar slides in once the reader is under way and steps aside for the closing stops."
+      },
+      {
+        "name": "arrival-pulse",
+        "value": "Motion: scale 1, 1.7, 1 over 0.8s cubic-bezier(0.16, 1, 0.3, 1), once",
+        "purpose": "The end station's ring pulses when a post's reader arrives; skipped under reduced motion."
+      },
+      {
+        "name": "lightbox-flight",
+        "value": "Motion: transform and clip-path, 0.6s in and 0.4s out, cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "A post image flies from its place to the middle of the screen and back. Skipped under reduced motion."
+      },
+      {
+        "name": "lightbox-chrome",
+        "value": "scrim opacity 0.45s ease-out; buttons opacity 0.3s and translate from -1.5rem 0.5s, delayed 0.12s + 0.06s per button; all 0.3s on leaving",
+        "purpose": "The scrim fades and the controls drop in one after another. Under reduced motion they only fade."
       }
     ],
     "breakpoints": [
       {
-        "name": "md / trunk offset",
-        "value": "48rem"
+        "name": "sm",
+        "value": "40rem"
       },
       {
         "name": "map narrow geometry",
         "value": "700px (canvas width)"
       },
       {
-        "name": "sm",
-        "value": "640px"
+        "name": "md / trunk offset, desktop navigation",
+        "value": "48rem"
       },
       {
-        "name": "xl (route strip aside, 3-up projects, CMS 70ch + 15rem grid)",
-        "value": "1280px"
+        "name": "lg (project and lead-story split)",
+        "value": "64rem"
       },
       {
-        "name": "lg (project image and text split)",
-        "value": "1024px"
+        "name": "xl (rails: signal tower, CMS route strip, post ride; .wide 64rem)",
+        "value": "80rem"
       },
       {
-        "name": "xl (signal tower rail on the home page; three.js loaded via min-width 80rem)",
-        "value": "1280px"
+        "name": "2xl (.wide up to the rail; CMS pages as an annotated timeline)",
+        "value": "96rem"
+      },
+      {
+        "name": "large display (root font 112.5%)",
+        "value": "100rem"
+      },
+      {
+        "name": "very large display (root font 125%)",
+        "value": "137.5rem"
+      },
+      {
+        "name": "@5xl container (two-column lists, three-column certifications)",
+        "value": "64rem"
+      },
+      {
+        "name": "@7xl container (three-column recognition)",
+        "value": "80rem"
       }
     ],
     "webgl": {
@@ -244,36 +305,42 @@
       "stations": "rings at each door start (10.5px radius, 7px narrow) and alternate bends (8px), plus interchanges (9px) where different routes cross; ring holes are filled with the page ground colour (gray-50 / gray-950), not white; max 40",
       "calm": "up to 4 data-calm boxes fade the map to 0.1 within 110px; map also dissolves into the page over the last 140px",
       "pixelBudget": "dpr capped at 1.5 (1.25 coarse), area budget 1.4e6 px (0.9e6 coarse); frame time EMA over 26ms after 45 samples drops quality x0.8 down to 0.55",
-      "pause": "IntersectionObserver stops it off screen; visibilitychange stops it when the tab is hidden; context loss hides the canvas",
+      "pause": "IntersectionObserver stops it off screen; visibilitychange stops it when the tab is hidden; context loss hides the canvas.",
       "reducedMotion": "single finished still frame, redrawn on resize and theme change; no pulses, lens or parallax",
       "theme": "reads --line-*, brand-300/400 and gray ramp from computed styles; MutationObserver on html class re-themes live",
-      "fallback": "returns null without WebGL2 and the page simply has no map"
+      "fallback": "returns null without WebGL2 and the page simply has no map",
+      "blogHeader": "The blog archive's header uses the same map with focus=1: the Writing line at full strength, the other door lines at 0.32 of theirs, fixed start points, a bottom fade, and 0.4 strength under 700px."
     },
     "focus": {
       "ring": ":focus-visible { outline: 2px solid brand-500; outline-offset: 2px } and brand-300 under .dark",
       "skipLink": "sr-only until focus, then fixed top-left, brand-600 fill, white text"
     },
     "baseText": "body colour is set in the base layer: gray-900 by day, white at night (tinted ink, not the browser default)",
-    "darkMode": "html.dark class and html[data-theme] ('line-night' dark, 'line' light) set together by a pre-paint inline script in app.html (from localStorage 'darkmode', falling back to prefers-color-scheme; light leaves data-theme unset so the default theme 'line' applies) and by the darkmode store in stores.js on every change; Tailwind custom variant dark = .dark",
+    "darkMode": "html.dark class and html[data-theme] ('line-night' dark, 'line' light) change together. The document ships dark; a pre-paint inline script in app.html switches to light only when localStorage 'darkmode' is 'false', and the darkmode store in stores.js sets both on every change. The system colour preference is not consulted. Tailwind custom variant dark = .dark.",
     "interiorPages": {
       "terminus": ".terminus-page: --pt 6.5rem (8rem from 48rem); --ring-top = --pt + --page-size/2; --page-size clamp(2rem, 1.5rem + 2vw, 3rem). Links page sets its own --pt/--av so the ring centres on the avatar (5rem, 7rem from sm).",
-      "endStation": "Station component with end: closing station covers the trunk below its ring. CMS 'Next stop' (next page or Projects) and project 'Keep riding' are line contact; projects list uses cycled colour on its last year.",
+      "endStation": "Station component with end: the closing station covers the trunk below its ring. Projects and posts close on 'Keep riding' and links on 'Elsewhere', all line contact; the projects list ends on its last year's cycled colour. A CMS page has no closing station: its line ends at its last heading (--trunk-end, measured).",
       "colourCycle": "Stations cycle line-work, line-writing, line-contact by position (3n: work, 3n+2: writing, 3n: contact) for project years, link rows and CMS h2s.",
-      "projects": "Grouped by year, each year a station; grid 1 / 2 (sm) / 3 (xl) columns; tile = 16:9 image (width=1000 webp, lazy) + Item title, no chrome; gray placeholder block when no image; project page shows 'Stop N of M' with a progress bar, then the year, and image + 65ch prose.",
+      "projects": "Grouped by year, each year a station; auto-fill grid of cards at least 24rem wide (28rem from 100rem), gap 3rem 1.5rem; card = 16:10 image in a 0.75rem frame + Item title, date span and excerpt, no chrome; gray block when there is no image.",
       "links": "Avatar (CMS serves the profile picture only at width 200, 600 or 1200; the page requests 200) is the terminus; rows are stations with --ring-top 50% and min-height 4rem; hover or focus-within fills the ring; socials are btn btn-soft btn-lg rounded-full pills (48px) in the Elsewhere end station.",
       "sshkey": "Ticket: 2px bordered rounded-2xl plate, key in bold mono with select-all, dashed divider with two 1.5rem ground-coloured notches, CopyButton; shows an alert alert-warning when the key is unavailable.",
-      "error": "404: bar, dashed gap, dashed ring (missing stop), 'This stop isn't on the line.'. Other statuses: two bars with a gap, 'Service interrupted.'. Actions are btn btn-primary 'Back to the start' and btn btn-ghost 'Projects'. Decorative line is aria-hidden."
+      "error": "404: bar, dashed gap, dashed ring (missing stop), 'This stop isn't on the line.'. Other statuses: two bars with a gap, 'Service interrupted.'. Actions are btn btn-primary 'Back to the start' and btn btn-ghost 'Projects'. Decorative line is aria-hidden.",
+      "projectPage": "Header: 'Stop N of M' with the date span, the route strip from sm (one dot per project, passed dots lit, the current one a ring) and an outlined 'All projects' button. Body: sticky image beside 65ch prose from lg, with a full-width primary button labelled with the link's domain. Closes on 'Keep riding'; left and right arrow keys ride.",
+      "blog": "Archive: map header with tabs, search join and RSS button; lead story; then years as stations with three cards to a row, loading more on approach. Post: 40rem reading column, each h2 a station; from xl an 18rem rail with the route, below xl a bar at the foot of the screen; comments as stops on a branch line; closes on 'Keep riding'."
     },
     "behaviour": {
-      "routeStrip": "Built client-side from the CMS page's own h2s (ids assigned stop-N when missing). Shown only with more than 3 stops: from xl a sticky aside nav (aria-label 'Stops on this page') holding a menu menu-lg; below xl a daisyUI collapse collapse-arrow (details/summary, base-200) around a menu menu-md. The current stop (scroll-spy: last h2 above 45% of the viewport, first by default) gets aria-current=location in the aside and renders as the active brand-purple menu item. Without scripts there is no strip and the content is intact.",
+      "routeStrip": "Built client-side from the CMS page's own h2s (ids assigned stop-N when missing). Shown only with more than 3 stops: from xl a sticky aside nav (aria-label 'Stops on this page') holding a menu menu-lg; below xl a daisyUI collapse collapse-arrow (details/summary, base-200) around a menu menu-md. The current stop (IntersectionObserver at 45% of the viewport, first by default) gets aria-current=location in the aside and renders as the active brand-purple menu item. Without scripts there is no strip and the content is intact.",
       "foldLists": "enhance.js foldLists: any ul/ol with more than 12 items keeps the first 8 and hides the rest (hidden attribute) behind a button.btn.btn-link.btn-sm ('Show N more' / 'Show fewer', aria-expanded toggled). Without scripts every item shows.",
       "freshness": "localStorage seen:{slug} is compared with date_updated; if the stored value is older, a daisyUI badge badge-primary 'New since your last visit' shows beside the updated date. First visits and unavailable storage show nothing.",
       "copyButton": "CopyButton: navigator.clipboard.writeText; btn btn-outline btn-sm that gains btn-success and reads 'Copied' for 1800ms; a daisyUI toast (toast-end toast-bottom) with alert-success '{what} copied' fades in (aria-hidden); visually hidden suffix names what is copied; a separate role=status region announces '{what} copied'. If the clipboard fails the text stays selectable.",
       "viewTransitions": "Layout skips the transition when reduced motion is on or startViewTransition is missing, and turns the 200ms fade off whenever transitions are used or motion is reduced.",
       "progressiveEnhancement": "Route strip, list fold and freshness badge are enhancements only; CMS content renders whole and readable without scripts. The phone menu is forced open without scripts.",
       "navigation": "Navbar.svelte: desktop (md up) is a navbar with a menu-horizontal menu-lg list, current page via aria-current=page rendered as the active pill, and a btn-ghost btn-circle swap-rotate sun/moon toggle (aria-label Dark mode, aria-pressed). Phone is a bar on base-200 with a btn-ghost btn-square btn-lg swap-rotate burger/X (aria-label Menu, aria-expanded, aria-controls=mobile-menu) and a btn-lg theme toggle; the menu-lg list closes on Escape, on a pointerdown outside the nav, and when a link is chosen. Phone targets are 48px (btn-lg).",
-      "alertsAndSkeleton": "SSH key missing: alert alert-warning (role=alert). Home blog failure: alert alert-soft (role=status) with a btn btn-sm link. BlogListerLoading: skeleton blocks, animation off under reduced motion.",
-      "progress": "Project page 'Stop N of M' is paired with progress progress-primary (w-28, value N of M, aria-hidden: the text carries the meaning)."
+      "alertsAndSkeleton": "SSH key missing: alert alert-warning (role=alert). Comment not sent: alert alert-error alert-soft (role=alert). Comment held for moderation: alert alert-success alert-soft (role=status). Skeleton is on the include list but nothing uses it now.",
+      "postRoute": "RideRoute.svelte lists a post's own h2s as stops: passed (filled), current (larger ring with halo, aria-current=location), next (grey). IntersectionObservers on a line 45% down the screen set the place. RideBar.svelte is the same route on phones, in a details element that opens upward.",
+      "codeWrap": "enhance.js wrapCode: a pre whose lines overflow gets a 'Wrap' toggle toggle-xs toggle-primary (role=switch) on a brand-tinted chip inside the dark plate, which wears data-theme line-night by day too. An overflowing block is focusable so the keyboard can scroll it.",
+      "lightbox": "Lightbox.svelte: a post image is a button ('Enlarge image: alt') that opens a native dialog. Scrim is base-100 at 40% with a 6px blur. Click zooms to 2.5x and back, buttons step by 1.6x, limit 8x; pinch and ctrl-wheel zoom the picture only; it pans by scroll, drag or arrow keys. Escape or a click beside the image closes it.",
+      "comments": "Comments.svelte: a ticket form (message above a perforation; name, email and submit on the stub) built from fieldset, label, input, textarea and validator. Replies branch down a grey track with rings in a line colour per depth."
     },
     "cmsContent": {
       "keying": "All CMS styling is keyed to semantic elements inside .page-content-container, so editors can rewrite pages freely without classes.",
@@ -286,8 +353,8 @@
     },
     "daisyui": {
       "role": "UI primitives come from daisyUI 5. The line-diagram pieces (trunk, stations, rings, terminus, ticket, error line, map) are bespoke and not daisyUI.",
-      "plugin": "@plugin 'daisyui' { themes: false; logs: false; include: properties, svg, scrollbar, rootcolor, button, navbar, menu, badge, collapse, swap, toast, alert, skeleton, progress; } in src/app.css. Add a component to the include list only when the site uses it.",
-      "themes": "Two @plugin 'daisyui/theme' blocks: 'line' (default, color-scheme light) and 'line-night' (dark). No stock theme is shipped. @theme static makes the brand and gray variables always exist so the themes can reference them.",
+      "plugin": "@plugin 'daisyui' { themes: false; logs: false; include: properties, svg, scrollbar, rootcolor, button, navbar, menu, badge, collapse, swap, toast, alert, skeleton, kbd, input, textarea, fieldset, label, join, validator, loading, breadcrumbs, tab, toggle; } in src/app.css. Add a component to the include list only when the site uses it.",
+      "themes": "Two @plugin 'daisyui/theme' blocks: 'line-night' (default, dark) and 'line' (light). No stock theme is shipped. @theme static makes the brand and gray variables always exist so the themes can reference them.",
       "themeToTokenMapping": {
         "line": "base-100/200/300 = gray-50/100/200; base-content gray-900; primary brand-600 (content white); secondary oklch(0.52 0.09 200) teal; accent oklch(0.62 0.14 65) amber (content gray-950); neutral gray-900 (content gray-50); info brand-500; success = teal; warning = amber; error oklch(0.5 0.2 27)",
         "line-night": "base-100/200/300 = gray-950/900/800; base-content white; primary brand-300 (content gray-950); secondary oklch(0.78 0.09 200); accent oklch(0.8 0.14 75); neutral gray-100 (content gray-950); info brand-400; success = night teal; warning = night amber; error oklch(0.7 0.17 25); all contents gray-950",
@@ -305,7 +372,7 @@
     "signalTower": {
       "role": "Bespoke line-diagram piece, not daisyUI. Home page only, xl and up. Files: src/lib/Tower.svelte (DOM, links, state), src/lib/tower.js (three.js drawing), src/lib/color.js (oklch token reader).",
       "placement": "aside.pointer-events-none.absolute.inset-y-0.right-6.z-10.w-64, hidden below xl; inner div pointer-events-auto sticky top-28 mt-40, height min(34rem, 100vh - 9rem).",
-      "stops": "About (only when the welcome text exists, work line), Work (work), Writing (writing), Beyond work (work), Contact (contact). nav aria-label 'Jump to a section', ol of a[href=#id][data-stop] in the t-item role.",
+      "stops": "About (only when the welcome text exists), Work, then its parts as smaller sub-stops (Employment, Education, Projects, Certifications, Recognition; each only when it has content), Writing, Beyond work, Contact. nav aria-label 'Jump to a section', ol of a[href=#id][data-stop]; main stops in the t-item role, sub-stops 0.9375rem at weight 600 on a 2rem row with a 0.65 scale station.",
       "geometry": "Orthographic camera, 64 css px per world unit, tilt 0.5 rad, spine 42px from the rail's left edge. Track cylinder radius 0.05, lit spine 0.075 (runs from the top to the train). Train: capsule radius 0.1 with a ground-coloured back-face outline at 1.3x, drawn in front of the rings. Three pulse spheres (0.06). Per station: a camera-facing torus ring (0.2 / 0.05) with a ground-coloured disc inside it (both depth-test off, so the spine never shows through), standing on a hexagonal platform (radius 0.44, height 0.1, 0.3 units below the ring, top face and darker sides), and a glow plane 1.1. The drawing is confined to the first 6rem of each link; labels start at padding-left 6rem with white-space nowrap. Station heights come from the links' measured centres (divided by scale and cos tilt), re-measured on resize and when fonts load.",
       "palette": "Read from computed styles via color.js: ring and glow use --line-work / --line-writing / --line-contact per stop; lit spine --line-work; track gray-300 (gray-700 night); platform top gray-200 (gray-800 night), platform sides gray-400 (gray-600 night), tinted toward the line colour while current; train --line-work by day, white at night; train outline gray-50 / gray-950 (the ground). Night glow is additive, day glow normal blending at 0.55 strength. A MutationObserver on the html class re-reads the palette on theme change.",
       "state": "active: the last section whose top is above the reading line (45% of viewport height); ring scale 1.3, glow 0.8, platform tint 0.5; the link gets aria-current=location and darker text. hot: pointer enter or focus on a link; ring 1.12, glow 0.5, platform tint 0.3. lean: +0.12 rad of yaw while any link is hot, eased. Yaw = 0.3 + slow sine (0.06) + scroll progress (-0.45 to +0.45) + lean.",
@@ -323,15 +390,15 @@
       "refersTo": "station-ring",
       "description": "A ring on the trunk with a stub of the line color and a Title-role heading.",
       "html": "<div class=\"ds-station\"><span class=\"ds-ring\"></span><h2 class=\"ds-title\">Writing</h2></div>",
-      "css": ".ds-station { position: relative; padding: 3.5rem 0 3.5rem 3.5rem; --line: oklch(0.52 0.09 200); } .ds-station::before { content: ''; position: absolute; left: 1.5rem; top: 0; bottom: 0; width: 0.375rem; translate: -50% 0; border-radius: 999px; background: oklch(0.87 0.011 324.6); } .ds-ring { position: absolute; left: 1.5rem; top: 4.5rem; translate: -50% -50%; width: 1.5rem; height: 1.5rem; border-radius: 999px; border: 0.3125rem solid var(--line); background: oklch(0.985 0.004 324.6); z-index: 1; } .ds-ring::after { content: ''; position: absolute; left: 100%; top: 50%; translate: 0 -50%; height: 0.3125rem; width: 1.25rem; background: var(--line); } .ds-title { margin: 0; font-family: 'Archivo Variable', system-ui, sans-serif; font-weight: 700; font-size: 2.5rem; line-height: 1; letter-spacing: -0.02em; color: oklch(0.21 0.012 324.6); }"
+      "css": ".ds-station { position: relative; padding: 3.5rem 0 3.5rem 3.5rem; --line: oklch(0.52 0.09 200); } .ds-station::before { content: ''; position: absolute; left: 1.5rem; top: 0; bottom: 0; width: 0.375rem; translate: -50% 0; border-radius: 999px; background: oklch(0.87 0.011 324.6); } .ds-ring { box-sizing: border-box; position: absolute; left: 1.5rem; top: 4.5rem; translate: -50% -50%; width: 1.5rem; height: 1.5rem; border-radius: 999px; border: 0.3125rem solid var(--line); background: oklch(0.985 0.004 324.6); z-index: 1; } .ds-ring::after { content: ''; position: absolute; left: 100%; top: 50%; translate: 0 -50%; height: 0.3125rem; width: 1.25rem; background: var(--line); } .ds-title { margin: 0; font-family: 'Archivo Variable', system-ui, sans-serif; font-weight: 700; font-size: 2.5rem; line-height: 1; letter-spacing: -0.02em; color: oklch(0.21 0.012 324.6); }"
     },
     {
       "name": "Door row",
       "kind": "nav",
       "refersTo": "door-title",
-      "description": "A door to a section: Title label, live Latest line, arrow where the map route begins.",
-      "html": "<a class=\"ds-door\" href=\"#work\"><span class=\"ds-door-t\">Work</span><span class=\"ds-door-s\">Latest: Project, 2025</span><span class=\"ds-door-a\">&darr;</span></a>",
-      "css": ".ds-door { display: flex; align-items: baseline; gap: 1.5rem; padding: 1.5rem 0; text-decoration: none; color: oklch(0.21 0.012 324.6); --line: oklch(0.438 0.176 324.6); } .ds-door-t { font-family: 'Archivo Variable', system-ui, sans-serif; font-weight: 700; font-size: 2.5rem; line-height: 1; letter-spacing: -0.02em; } .ds-door:hover .ds-door-t, .ds-door:focus-visible .ds-door-t { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 4px; text-underline-offset: 8px; } .ds-door-s { font-family: 'Public Sans Variable', system-ui, sans-serif; color: oklch(0.37 0.016 324.6); } .ds-door-a { margin-left: auto; color: oklch(0.55 0.016 324.6); transition: transform 0.2s; } .ds-door:hover .ds-door-a { transform: translateY(4px); } .ds-door:focus-visible { outline: 2px solid oklch(0.55 0.18 324.6); outline-offset: 2px; }"
+      "description": "A door to a section: Title label, a live line of text, the door's own line running on to the arrow where the map route begins.",
+      "html": "<a class=\"ds-door\" href=\"#work\"><span class=\"ds-door-t\">Work</span><span class=\"ds-door-s\">Latest: Project, 2025</span><span class=\"ds-door-l\"></span><span class=\"ds-door-a\">&darr;</span></a>",
+      "css": ".ds-door { display: flex; align-items: baseline; gap: 1.5rem; padding: 1.5rem 0; text-decoration: none; color: oklch(0.21 0.012 324.6); --line: oklch(0.438 0.176 324.6); } .ds-door-t { font-family: 'Archivo Variable', system-ui, sans-serif; font-weight: 700; font-size: 2.5rem; line-height: 1; letter-spacing: -0.02em; } .ds-door:hover .ds-door-t, .ds-door:focus-visible .ds-door-t { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 4px; text-underline-offset: 8px; } .ds-door-s { font-family: 'Public Sans Variable', system-ui, sans-serif; color: oklch(0.37 0.016 324.6); } .ds-door-a { margin-left: auto; color: oklch(0.55 0.016 324.6); transition: transform 0.2s; } .ds-door:hover .ds-door-a { transform: translateY(4px); } .ds-door:focus-visible { outline: 2px solid oklch(0.55 0.18 324.6); outline-offset: 2px; } .ds-door-l { flex: 1; align-self: center; min-width: 1.5rem; height: 0.25rem; border-radius: 999px; background: var(--line); opacity: 0.7; transition: opacity 0.15s; } .ds-door:hover .ds-door-l { opacity: 1; }"
     },
     {
       "name": "Name plate",
@@ -345,9 +412,9 @@
       "name": "List row",
       "kind": "custom",
       "refersTo": "door-title",
-      "description": "Divider-separated row with year, Item-role title and hover underline.",
-      "html": "<a class=\"ds-row\" href=\"#\"><span class=\"ds-row-y\">2025</span><span class=\"ds-row-t\">Project title</span></a>",
-      "css": ".ds-row { display: flex; align-items: baseline; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid oklch(0.87 0.011 324.6); text-decoration: none; color: oklch(0.21 0.012 324.6); } .ds-row-y { width: 3.5rem; font-variant-numeric: tabular-nums; color: oklch(0.46 0.016 324.6); } .ds-row-t { font-family: 'Archivo Variable', system-ui, sans-serif; font-weight: 700; font-size: 1.375rem; line-height: 1.25; } .ds-row:hover .ds-row-t { text-decoration: underline; text-underline-offset: 4px; } .ds-row:focus-visible { outline: 2px solid oklch(0.55 0.18 324.6); outline-offset: 2px; }"
+      "description": "Divider-separated row on the home page: Item title that underlines on hover, dates under it, then an excerpt.",
+      "html": "<a class=\"ds-row\" href=\"#\"><span class=\"ds-row-t\">Project title</span><span class=\"ds-row-m\">01/2025 – 06/2025</span><span class=\"ds-row-x\">One or two lines about it.</span></a>",
+      "css": ".ds-row { display: block; padding: 1rem 0; border-bottom: 1px solid var(--color-gray-300); text-decoration: none; color: var(--color-gray-900); font-family: var(--font-sans); } .ds-row-t { display: block; font-family: var(--font-display); font-weight: 700; font-size: 1.375rem; line-height: 1.25; } .ds-row-m { display: block; margin-top: 0.25rem; font-size: 0.875rem; font-variant-numeric: tabular-nums; color: var(--color-gray-600); } .ds-row-x { display: block; margin-top: 0.5rem; color: var(--color-gray-700); } .ds-row:hover .ds-row-t { text-decoration: underline; text-underline-offset: 4px; } .ds-row:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }"
     },
     {
       "name": "Nav item",
@@ -369,25 +436,17 @@
       "name": "Fill button",
       "kind": "button",
       "refersTo": "cta-fill",
-      "description": "daisyUI btn-primary btn-lg btn-block: the 'View project' call to action on project pages.",
-      "html": "<a class=\"ds-cta\" href=\"#\">View project</a>",
+      "description": "daisyUI btn-primary btn-lg btn-block: the call to action on a project page, labelled with the link's domain.",
+      "html": "<a class=\"ds-cta\" href=\"#\">example.com</a>",
       "css": ".ds-cta { display: flex; align-items: center; justify-content: center; gap: 0.5rem; box-sizing: border-box; height: 3rem; padding: 0 1.5rem; font-size: 1.125rem; font-weight: 600; border: 2px solid oklch(0.438 0.176 324.6); border-radius: 0.5rem; background: oklch(0.438 0.176 324.6); color: #fff; text-decoration: none; transition: background-color 0.15s; } .ds-cta:hover { background: oklch(0.37 0.15 324.6); border-color: oklch(0.37 0.15 324.6); } .ds-cta:focus-visible { outline: 2px solid oklch(0.55 0.18 324.6); outline-offset: 2px; }"
     },
     {
       "name": "Project tile",
       "kind": "card",
       "refersTo": "door-title",
-      "description": "Image plus Item title on the line; no card chrome.",
-      "html": "<a class=\"ds-tile\" href=\"#\"><div class=\"ds-tile-img\"></div><span class=\"ds-tile-t\">Project title</span></a>",
-      "css": ".ds-tile { display: block; text-decoration: none; color: oklch(0.21 0.012 324.6); } .ds-tile-img { aspect-ratio: 16 / 9; width: 100%; border-radius: 0.5rem; background: oklch(0.92 0.009 324.6); transition: filter 0.2s; } .ds-tile:hover .ds-tile-img { filter: brightness(1.1); } .ds-tile-t { display: block; margin-top: 0.75rem; font-family: 'Archivo Variable', system-ui, sans-serif; font-weight: 700; font-size: 1.375rem; line-height: 1.25; } .ds-tile:hover .ds-tile-t { text-decoration: underline; text-underline-offset: 4px; } .ds-tile:focus-visible { outline: 2px solid oklch(0.55 0.18 324.6); outline-offset: 2px; }"
-    },
-    {
-      "name": "Route stop",
-      "kind": "nav",
-      "refersTo": "station-ring",
-      "description": "One stop in a CMS page's route strip, a daisyUI menu item; the current stop (aria-current=location) is the active brand-purple item.",
-      "html": "<ul class=\"ds-menu\"><li><a class=\"ds-stop\" href=\"#\">Earlier work</a></li> <li><a class=\"ds-stop ds-stop-cur\" href=\"#\" aria-current=\"location\">This section</a></li></ul>",
-      "css": ".ds-menu { margin: 0; padding: 0; list-style: none; } .ds-stop { display: block; padding: 0.5rem 0.75rem; border-radius: 0.25rem; text-decoration: none; color: oklch(0.21 0.012 324.6); font-size: 1.125rem; } .ds-stop:hover { background: oklch(0.21 0.012 324.6 / 0.1); } .ds-stop-cur { background: oklch(0.438 0.176 324.6); color: #fff; } .ds-stop:focus-visible { outline: 2px solid oklch(0.55 0.18 324.6); outline-offset: 2px; }"
+      "description": "16:10 image plus Item title and dates on the line; no card chrome. Hover grows the image inside its frame and underlines the title.",
+      "html": "<a class=\"ds-tile\" href=\"#\"><span class=\"ds-tile-f\"><span class=\"ds-tile-img\"></span></span><span class=\"ds-tile-t\">Project title</span><span class=\"ds-tile-m\">01/2025 – Present</span></a>",
+      "css": ".ds-tile { --line: var(--line-work); display: block; text-decoration: none; color: var(--color-gray-900); } .ds-tile-f { display: block; overflow: hidden; border-radius: 0.75rem; background: var(--color-gray-200); } .ds-tile-img { display: block; aspect-ratio: 16 / 10; background: var(--color-gray-300); transition: scale 0.5s; } .ds-tile:hover .ds-tile-img { scale: 1.05; } .ds-tile-t { display: block; margin-top: 1rem; font-family: var(--font-display); font-weight: 700; font-size: 1.375rem; line-height: 1.25; } .ds-tile:hover .ds-tile-t { text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 4px; text-underline-offset: 4px; } .ds-tile-m { display: block; margin-top: 0.25rem; font-family: var(--font-sans); font-size: 0.875rem; font-variant-numeric: tabular-nums; color: var(--color-gray-600); } .ds-tile:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; } @media (prefers-reduced-motion: reduce) { .ds-tile-img { transition: none; } }"
     },
     {
       "name": "Ticket",
@@ -409,14 +468,46 @@
       "name": "Stop link",
       "kind": "nav",
       "refersTo": "station-ring",
-      "description": "A shortcut on the home page's signal tower rail: Item-role label with a ring dot on the spine (hidden once the 3D layer is up); hover underlines in the stop's line colour, the current stop (aria-current=location) is darker.",
-      "html": "<ol class=\"ds-tower\"><li><a class=\"ds-sl\" href=\"#work\"><span class=\"ds-dot\"></span>Work</a></li> <li><a class=\"ds-sl ds-sl-cur\" href=\"#writing\" aria-current=\"location\" style=\"--line: oklch(0.52 0.09 200)\"><span class=\"ds-dot\"></span>Writing</a></li></ol>",
-      "css": ".ds-tower { position: relative; margin: 0; padding: 0; list-style: none; } .ds-tower::before { content: ''; position: absolute; left: 39px; top: 1.5rem; bottom: 1.5rem; width: 6px; border-radius: 999px; background: oklch(0.87 0.011 324.6); } .ds-sl { --line: oklch(0.438 0.176 324.6); position: relative; display: flex; align-items: center; min-height: 2.75rem; padding-left: 4.7rem; font-family: 'Archivo Variable', system-ui, sans-serif; font-weight: 700; font-size: 1.25rem; line-height: 1.25; text-decoration: none; color: oklch(0.37 0.016 324.6); } .ds-sl:hover { color: oklch(0.21 0.012 324.6); text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 3px; text-underline-offset: 6px; } .ds-sl-cur { color: oklch(0.21 0.012 324.6); } .ds-dot { position: absolute; left: 31px; top: 50%; translate: 0 -50%; width: 22px; height: 22px; border-radius: 999px; border: 5px solid var(--line); background: oklch(0.985 0.004 324.6); } .ds-sl:focus-visible { outline: 2px solid oklch(0.55 0.18 324.6); outline-offset: 2px; }"
+      "description": "A shortcut on the home page's signal tower rail: Item-role label with a ring dot on the spine (hidden once the 3D layer is up); hover underlines in the stop's line colour, the current stop (aria-current=location) is darker. The parts of Work follow it as smaller sub-stops.",
+      "html": "<ol class=\"ds-tower\"><li><a class=\"ds-sl\" href=\"#work\"><span class=\"ds-dot\"></span>Work</a></li> <li><a class=\"ds-sl ds-sl-sub\" href=\"#work-projects\"><span class=\"ds-dot\"></span>Projects</a></li> <li><a class=\"ds-sl ds-sl-cur\" href=\"#writing\" aria-current=\"location\" style=\"--line: oklch(0.52 0.09 200)\"><span class=\"ds-dot\"></span>Writing</a></li></ol>",
+      "css": ".ds-tower { position: relative; margin: 0; padding: 0; list-style: none; } .ds-tower::before { content: ''; position: absolute; left: 39px; top: 1.5rem; bottom: 1.5rem; width: 6px; border-radius: 999px; background: oklch(0.87 0.011 324.6); } .ds-sl { --line: oklch(0.438 0.176 324.6); position: relative; display: flex; align-items: center; min-height: 2.75rem; padding-left: 6rem; white-space: nowrap; font-family: 'Archivo Variable', system-ui, sans-serif; font-weight: 700; font-size: 1.25rem; line-height: 1.25; text-decoration: none; color: oklch(0.37 0.016 324.6); } .ds-sl:hover { color: oklch(0.21 0.012 324.6); text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 3px; text-underline-offset: 6px; } .ds-sl-cur { color: oklch(0.21 0.012 324.6); } .ds-dot { box-sizing: border-box; position: absolute; left: 31px; top: 50%; translate: 0 -50%; width: 22px; height: 22px; border-radius: 999px; border: 5px solid var(--line); background: oklch(0.985 0.004 324.6); } .ds-sl:focus-visible { outline: 2px solid oklch(0.55 0.18 324.6); outline-offset: 2px; } .ds-sl-sub { min-height: 2rem; font-size: 0.9375rem; font-weight: 600; } .ds-sl-sub .ds-dot { scale: 0.65; }"
+    },
+    {
+      "name": "Post card",
+      "kind": "card",
+      "refersTo": "door-title",
+      "description": "A post in the blog archive: image, headline always underlined in the line colour with an arrow, then date and category below it (never above).",
+      "html": "<a class=\"ds-post\" href=\"#\"><span class=\"ds-post-f\"></span><span class=\"ds-post-t\">Post headline <span class=\"ds-post-a\" aria-hidden=\"true\">&rarr;</span></span><span class=\"ds-post-m\"><span>June 3</span><span class=\"ds-kicker\">Category</span><span>4 min ride</span></span></a>",
+      "css": ".ds-post { --line: var(--line-writing); display: block; text-decoration: none; color: var(--color-gray-900); } .ds-post-f { display: block; aspect-ratio: 16 / 10; border-radius: 0.75rem; background: var(--color-gray-200); } .ds-post-t { display: block; margin-top: 1rem; font-family: var(--font-display); font-weight: 700; font-size: 1.375rem; line-height: 1.25; text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 4px; transition: text-decoration-thickness 0.15s; } .ds-post:hover .ds-post-t { text-decoration-thickness: 4px; } .ds-post-a { display: inline-block; transition: translate 0.15s; } .ds-post:hover .ds-post-a { translate: 0.25rem 0; } .ds-post-m { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; margin-top: 0.25rem; font-family: var(--font-sans); font-size: 0.875rem; font-variant-numeric: tabular-nums; color: var(--color-gray-600); } .ds-kicker { display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--color-gray-700); } .ds-kicker::before { content: ''; box-sizing: border-box; width: 0.75rem; height: 0.75rem; border-radius: 999px; border: 0.2rem solid var(--line); } .ds-post:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; } @media (prefers-reduced-motion: reduce) { .ds-post-t, .ds-post-a { transition: none; } }"
+    },
+    {
+      "name": "Search field",
+      "kind": "input",
+      "refersTo": "cta-fill",
+      "description": "daisyUI join: an input fused to its primary button. Every form control takes this 2px border and 0.5rem radius.",
+      "html": "<form class=\"ds-search\"><input class=\"ds-input\" type=\"search\" placeholder=\"Search the blog\" aria-label=\"Search the blog\"><button class=\"ds-search-b\" type=\"button\">Search</button></form>",
+      "css": ".ds-search { display: flex; max-width: 20rem; } .ds-input { box-sizing: border-box; flex: 1; min-width: 0; height: 2.5rem; padding: 0 0.75rem; border: 2px solid color-mix(in oklab, var(--color-gray-900) 20%, transparent); border-right: 0; border-radius: 0.5rem 0 0 0.5rem; background: var(--color-gray-50); color: var(--color-gray-900); font: 400 0.875rem var(--font-sans); } .ds-search-b { box-sizing: border-box; height: 2.5rem; padding: 0 1rem; border: 2px solid var(--color-brand-600); border-radius: 0 0.5rem 0.5rem 0; background: var(--color-brand-600); color: #fff; font: 600 0.875rem var(--font-sans); cursor: pointer; } .ds-search-b:hover, .ds-search-b:active { background: var(--color-brand-700); border-color: var(--color-brand-700); } .ds-input:focus-visible, .ds-search-b:focus-visible { position: relative; z-index: 1; outline: 2px solid var(--color-brand-500); outline-offset: 2px; }"
+    },
+    {
+      "name": "Keep riding stops",
+      "kind": "nav",
+      "refersTo": "station-ring",
+      "description": "The pair of neighbours that closes a project or a post: Previous is quiet and outlined; Next is brand-tinted with a filled ring and points on.",
+      "html": "<nav class=\"ds-ride-on\" aria-label=\"Neighbouring stops\"><a class=\"ds-nb\" href=\"#\"><span class=\"ds-nb-r\" aria-hidden=\"true\">&larr;</span><span><span class=\"ds-nb-m\">Previous stop</span><span class=\"ds-nb-t\">Newer project</span></span></a><a class=\"ds-nb ds-nb-next\" href=\"#\"><span class=\"ds-nb-r\" aria-hidden=\"true\">&rarr;</span><span><span class=\"ds-nb-m\">Next stop</span><span class=\"ds-nb-t\">Older project</span></span></a></nav>",
+      "css": ".ds-ride-on { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; } .ds-nb { display: flex; align-items: center; gap: 1rem; padding: 1rem; border: 2px solid var(--color-gray-300); border-radius: 0.75rem; text-decoration: none; color: var(--color-gray-900); font-family: var(--font-sans); transition: border-color 0.2s ease-out; } .ds-nb:hover { border-color: var(--color-brand-600); } .ds-nb-next { flex-direction: row-reverse; text-align: right; border-color: var(--color-brand-600); background: color-mix(in oklch, var(--color-brand-600) 7%, transparent); } .ds-nb-r { box-sizing: border-box; flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 999px; border: 0.3125rem solid var(--color-gray-400); color: var(--color-gray-700); background: var(--color-gray-50); } .ds-nb-next .ds-nb-r { border-color: var(--color-brand-600); background: var(--color-brand-600); color: #fff; } .ds-nb-m { display: block; font-size: 0.875rem; color: var(--color-gray-600); } .ds-nb-next .ds-nb-m { font-weight: 700; color: var(--color-brand-600); } .ds-nb-t { display: block; margin-top: 0.25rem; font-family: var(--font-display); font-weight: 700; font-size: 1.375rem; line-height: 1.25; } .ds-nb:hover .ds-nb-t { text-decoration: underline; text-underline-offset: 4px; } .ds-nb:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; } @media (prefers-reduced-motion: reduce) { .ds-nb { transition: none; } }"
+    },
+    {
+      "name": "Post route",
+      "kind": "nav",
+      "refersTo": "station-ring",
+      "description": "A post's headings as stops: passed ones lit like the trunk, the current one a larger ring with a halo, the rest grey.",
+      "html": "<ol class=\"ds-route\"><li class=\"ds-node ds-passed\"><a href=\"#\">First heading</a></li><li class=\"ds-node ds-current\"><a href=\"#\" aria-current=\"location\">You are here</a></li><li class=\"ds-node\"><a href=\"#\">Still to come</a></li></ol>",
+      "css": ".ds-route { margin: 0; padding: 0; list-style: none; font-family: var(--font-sans); } .ds-node { position: relative; padding: 0.3rem 0 0.3rem 1.9rem; } .ds-node a { display: block; line-height: 1.35; text-decoration: none; color: var(--color-gray-700); } .ds-node a:hover { color: var(--color-gray-900); text-decoration: underline; text-underline-offset: 0.25rem; } .ds-node a:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; } .ds-node::before { content: ''; box-sizing: border-box; position: absolute; z-index: 1; left: 0; top: 0.5rem; width: 1rem; height: 1rem; border-radius: 999px; border: 0.25rem solid var(--color-gray-400); background: var(--color-gray-50); } .ds-node::after { content: ''; position: absolute; left: 0.375rem; top: 1.5rem; bottom: -0.5rem; width: 0.25rem; border-radius: 999px; background: var(--color-gray-300); } .ds-node:last-child::after { display: none; } .ds-passed::before { border-color: var(--color-brand-600); background: var(--color-brand-600); } .ds-passed::after { background: var(--color-brand-600); } .ds-current::before { scale: 1.3; border-color: var(--color-brand-600); box-shadow: 0 0 0 0.25rem color-mix(in oklch, var(--color-brand-600) 22%, transparent); } .ds-current a { font-weight: 700; color: var(--color-gray-900); }"
     }
   ],
   "narrative": {
     "northStar": "The Line Diagram",
-    "overview": "The site is one person's hub drawn as a Beck-style transit diagram. One purple trunk runs down the home page; every section is a station hung off it as a ring; the three doors (Work, Writing, Contact) are lines that continue into a living WebGL map behind the hero. By day it is ink on paper; by night it is a glowing map on near-black. Light and dark are equal citizens, switched by the .dark class on html (which also sets the matching daisyUI theme).\n\nThe type is signage: Archivo Variable set expanded and heavy for the name, a tight heavy title for each station, Public Sans Variable for everything read. Every neutral shares the brand hue (324.6), so no gray is dead. Color is rationed: purple owns the trunk, links, focus and the name; teal and amber each belong to exactly one branch.\n\nThe home page is the full expression of the world, and the interior pages inherit it. Projects, project pages, CMS pages and links are more stops on the same line: the page heading is the terminus, section headings are stations, and the page ends at a closing station that points onward. They use the same trunk, rings and type roles but drop the map. Errors and the SSH key page are the exceptions: the error page is a line that runs out, and the SSH key is a ticket.\n\nUI primitives come from daisyUI 5: buttons, the navbar and menus, badge, collapse, swap, toast, alert, skeleton and progress. They are themed by two custom themes, line (day) and line-night, which are derived from the site's own tokens, so a token change flows straight through to every primitive. The primitives are flat (depth 0, no noise), drawn with 2px borders and tight radii. The line-diagram pieces (trunk, stations, rings, terminus, the SSH ticket, the error line) stay bespoke and are not daisyUI.\n\nCMS content styling is keyed to semantic elements (h2, blockquote, hr, table, figcaption), so editors can rewrite pages freely without classes. The route strip, the list fold and the freshness badge are progressive enhancements: without scripts the content is complete and intact.",
+    "overview": "The site is one person's hub drawn as a Beck-style transit diagram. One purple trunk runs down the home page; every section is a station hung off it as a ring; the three doors (Work, Writing, Contact) are lines that continue into a living WebGL map behind the hero. By day it is ink on paper; by night it is a glowing map on near-black. Light and dark are equal citizens, switched by the .dark class on html (which also sets the matching daisyUI theme).\n\nThe type is signage: Archivo Variable set expanded and heavy for the name, a tight heavy title for each station, Public Sans Variable for everything read. Every neutral shares the brand hue (324.6), so no gray is dead. Color is rationed: purple owns the trunk, links, focus and the name; teal and amber each belong to exactly one branch.\n\nThe home page is the full expression of the world, and the interior pages inherit it. Projects, project pages, CMS pages and links are more stops on the same line: the page heading is the terminus, section headings are stations, and the page ends at a closing station that points onward. They use the same trunk, rings and type roles but drop the map. Errors and the SSH key page are the exceptions: the error page is a line that runs out, and the SSH key is a ticket.\n\nUI primitives come from daisyUI 5: buttons, the navbar and menus, badge, collapse, swap, toast, alert, skeleton and progress. They are themed by two custom themes, line (day) and line-night, which are derived from the site's own tokens, so a token change flows straight through to every primitive. The primitives are flat (depth 0, no noise), drawn with 2px borders and tight radii. The line-diagram pieces (trunk, stations, rings, terminus, the SSH ticket, the error line) stay bespoke and are not daisyUI.",
     "keyCharacteristics": [
       "One vertical trunk, stations as ringed nodes, content indented to a fixed content column.",
       "Octilinear geometry only in the map: 45 and 90 degree routes.",
@@ -459,7 +550,7 @@
       },
       {
         "name": "The Role Rule",
-        "body": "New text takes one of the named roles. Heading balance and prose pretty wrapping are on globally.",
+        "body": "New text takes one of the named roles. Heading balance (text-wrap: balance) and prose pretty wrapping are on globally.",
         "section": "typography"
       },
       {
@@ -487,9 +578,16 @@
       "Don't use heavy expanded Archivo for running text.",
       "Don't add dependencies for an effect; the map is one shader. The exceptions already made: daisyUI for UI primitives, and three.js for the signal tower only.",
       "Don't load three.js on narrow screens or eagerly (it stays a dynamic import behind a min-width 80rem check), and don't put anything interactive on the canvas.",
-      "Don't put the direction contract or surface brief into any browser-delivered file.",
+      "Don't build a form field, search box or filter row by hand; use the daisyUI form primitives and make sure they are on the build's include list.",
+      "Don't put a category or label above a headline as an eyebrow; the headline leads and the label follows it.",
       "Don't ship a stock daisyUI theme or data-theme; only line and line-night.",
-      "Don't build the trunk, rings, terminus, ticket or error line from daisyUI, and don't hand-roll pills, toggles, chevrons, badges or alerts that a primitive already covers."
+      "Don't build the trunk, rings, terminus, ticket or error line from daisyUI, and don't hand-roll pills, toggles, chevrons, badges or alerts that a primitive already covers.",
+      "Don't put the direction contract or surface brief into any browser-delivered file."
     ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "62ba78b85dc51cce616e99a5564e52bcd38e9c874ce0a9a91091cd0dc60f5e6f"
   }
 }
