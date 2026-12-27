@@ -298,7 +298,7 @@
 	.post-body > :global(:where(figure, .table-scroll)) {
 		margin-block: 2.5rem;
 	}
-	.post-body > :global(:where(pre, blockquote)) {
+	.post-body > :global(:where(pre, .code-block, blockquote)) {
 		margin-block: 1.75rem;
 	}
 	.post-body > :global(hr) {
@@ -369,34 +369,59 @@
 		text-align: center;
 		text-wrap: balance;
 	}
-	.post-body :global(pre) {
-		overflow-x: auto;
-		padding: 1rem 1.25rem;
+	.post-body :global(:is(pre, .code-block)) {
 		border: 2px solid var(--color-gray-900);
 		border-radius: 0.5rem;
-		font-size: 0.8em;
-		line-height: 1.6;
-		tab-size: 2;
 		background: var(--color-gray-900);
 		color: var(--color-gray-100);
 		/* the plate is dark by day too, so its scrollbar is */
 		color-scheme: dark;
 	}
-	:global(.dark) .post-body :global(pre) {
+	:global(.dark) .post-body :global(:is(pre, .code-block)) {
 		border-color: var(--color-gray-700);
+	}
+	.post-body :global(pre) {
+		overflow-x: auto;
+		padding: 1rem 1.25rem;
+		font-size: 0.8em;
+		line-height: 1.6;
+		tab-size: 2;
+	}
+	/* the wrap toggle sits level with the first line and never covers code: beside a block that
+	   scrolls, and floated in the corner of a wrapped one, whose later lines take the full width */
+	.post-body :global(.code-block:not(:has(.wrapped))) {
+		display: flex;
+		align-items: flex-start;
+	}
+	.post-body :global(.code-block > pre) {
+		flex: 1;
+		min-width: 0;
+		border: 0;
+	}
+	.post-body :global(.code-block > label) {
+		order: 1;
+		float: right;
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		padding: 0.9rem 1rem 0.5rem 0.75rem;
+		font-size: 0.875rem;
+		line-height: 1.5rem;
+		color: var(--color-gray-300);
+		cursor: pointer;
+	}
+	.post-body :global(.code-block > label[hidden]) {
+		display: none;
+	}
+	.post-body :global(.code-block :focus-visible) {
+		outline-color: var(--color-brand-300);
 	}
 	/* where the browser can, the rest of a wrapped line is indented, so it doesn't read as a new one;
 	   3 characters, because code itself indents by 2 or 4 */
 	.post-body :global(pre.wrapped) {
 		white-space: pre-wrap;
+		overflow: visible;
 		text-indent: 3ch hanging each-line;
-	}
-	.post-body :global(.code-wrap:not([hidden])) {
-		display: flex;
-		margin-left: auto;
-	}
-	.post-body :global(.code-wrap:not([hidden]) + pre) {
-		margin-top: 0.5rem;
 	}
 	.post-body :global(:not(pre) > code) {
 		padding: 0.1em 0.35em;

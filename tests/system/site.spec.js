@@ -125,7 +125,7 @@ test.describe('blog', () => {
 	test('long code lines wrap on request, and arrow keys scroll them', async ({ page }) => {
 		await page.goto('/blog/post-2');
 		const code = page.locator('.post-body pre').last();
-		const wrap = page.getByRole('button', { name: 'Wrap lines' });
+		const wrap = page.getByRole('switch', { name: 'Wrap lines' });
 		const overflow = () => code.evaluate((el) => el.scrollWidth - el.clientWidth);
 		await expect(wrap).toHaveCount(1);
 		await code.focus();
@@ -134,7 +134,7 @@ test.describe('blog', () => {
 		await expect(page).toHaveURL('/blog/post-2');
 
 		await wrap.click();
-		await expect(wrap).toHaveAttribute('aria-pressed', 'true');
+		await expect(wrap).toBeChecked();
 		expect(await overflow()).toBe(0);
 		await wrap.click();
 		expect(await overflow()).toBeGreaterThan(0);
