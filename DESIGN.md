@@ -315,6 +315,8 @@ Navigation: a daisyUI tabs row ("All posts" first, the current category underlin
 
 Code sits on a dark plate by day and night (0.5rem radius, 2px border). Lines scroll sideways by default; a block whose lines are too long for it gets a daisyUI toggle (extra small, primary, `role="switch"`) labelled "Wrap" on a brand-tinted chip (0.25rem radius) inside the plate, level with the first line: the code runs the full width of the plate, passing under the chip while it scrolls (with room at the end to bring the first line clear) and flowing around it once wrapped. It adds no height of its own.
 
+An image in a post is a button (zoom-in cursor, named "Enlarge image") that opens it over the whole screen in a native `<dialog>`, on the page's own ground so transparent diagrams stay readable, fitted to the screen. A click or tap zooms to 2.5 times at that spot and a second one goes back; ghost square buttons at the top right zoom in steps (up to 8 times) and close it. A zoomed image pans by scrolling, swiping, dragging or the arrow keys; Escape or a click beside the image closes it. Nothing is animated.
+
 ### Interior terminus and end station
 
 Every interior page opens with the ring on the Page-role heading (`.terminus-page`) and closes on a `station-end` titled for where to go next: "Next stop" on CMS pages, "Keep riding" on projects (previous and next project, with year in meta), the last year on the projects list, "Elsewhere" on links. The closing station is Contact amber (on the projects list the last year takes its cycle colour).

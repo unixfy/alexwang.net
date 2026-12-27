@@ -154,6 +154,68 @@ test.describe('blog', () => {
 		expect(await overflow()).toBeGreaterThan(0);
 	});
 
+	test('an image opens full screen and zooms in where it is clicked', async ({
+		page,
+		isMobile
+	}) => {
+		// a long, narrow diagram of ten numbered boxes
+		const boxes = Array.from(
+			{ length: 10 },
+			(_, i) =>
+				`<rect x="${i * 200 + 10}" y="10" width="180" height="180" fill="none" stroke="gray" stroke-width="4"/><text x="${i * 200 + 80}" y="120" font-size="60" fill="gray">${i}</text>`
+		).join('');
+		await page.route('https://cms.alexwang.net/assets/abc-123**', (r) =>
+			r.fulfill({
+				body: `<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="200">${boxes}</svg>`,
+				contentType: 'image/svg+xml'
+			})
+		);
+		await page.goto('/blog/post-2');
+		const button = page.getByRole('button', { name: 'Enlarge image: A train' });
+		await button.scrollIntoViewIfNeeded();
+		await expect
+			.poll(() => button.locator('img').evaluate((el) => /** @type {any} */ (el).naturalWidth))
+			.toBe(2000);
+		await button.click();
+		const dialog = page.getByRole('dialog', { name: 'Enlarged image' });
+		const image = dialog.getByRole('img', { name: 'A train' });
+		await expect(image).toHaveAttribute(
+			'src',
+			'https://cms.alexwang.net/assets/abc-123?format=webp'
+		);
+		const box = async () => /** @type {any} */ (await image.boundingBox());
+		const screen = /** @type {any} */ (page.viewportSize());
+		const fit = await box();
+		expect(fit.width).toBeCloseTo(screen.width, 0);
+		expect(fit.width / fit.height).toBeCloseTo(10, 1);
+
+		// the spot that was clicked, 80% along, stays under the pointer
+		const spot = { x: fit.width * 0.8, y: fit.height / 2 };
+		await image.click({ position: spot });
+		await expect.poll(async () => (await box()).width / fit.width).toBeCloseTo(2.5, 1);
+		const near = await box();
+		expect((spot.x - near.x) / near.width).toBeCloseTo(0.8, 2);
+
+		if (!isMobile) {
+			const y = near.y + near.height / 2;
+			await page.mouse.move(400, y);
+			await page.mouse.down();
+			await page.mouse.move(700, y, { steps: 5 });
+			await page.mouse.up();
+			expect((await box()).x).toBeCloseTo(near.x + 300, 0);
+			expect((await box()).width).toBeCloseTo(near.width, 0);
+			const left = (await box()).x;
+			await dialog.getByRole('region', { name: 'Image' }).focus();
+			await page.keyboard.press('ArrowRight');
+			await expect.poll(async () => (await box()).x).toBeLessThan(left);
+			await expect(page).toHaveURL('/blog/post-2');
+		}
+
+		await page.keyboard.press('Escape');
+		await expect(dialog).toBeHidden();
+		await expect(button).toBeFocused();
+	});
+
 	test('a comment is checked, posted as a draft and acknowledged', async ({ page, request }) => {
 		await page.goto('/blog/post-1');
 		const comments = page.getByRole('region', { name: /Comments/ });
