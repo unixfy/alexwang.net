@@ -122,6 +122,24 @@ test.describe('blog', () => {
 		}
 	});
 
+	test('long code lines wrap on request, and arrow keys scroll them', async ({ page }) => {
+		await page.goto('/blog/post-2');
+		const code = page.locator('.post-body pre').last();
+		const wrap = page.getByRole('switch', { name: 'Wrap lines' });
+		const overflow = () => code.evaluate((el) => el.scrollWidth - el.clientWidth);
+		await expect(wrap).toHaveCount(1);
+		await code.focus();
+		await page.keyboard.press('ArrowRight');
+		await expect.poll(() => code.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+		await expect(page).toHaveURL('/blog/post-2');
+
+		await wrap.click();
+		await expect(wrap).toBeChecked();
+		expect(await overflow()).toBe(0);
+		await wrap.click();
+		expect(await overflow()).toBeGreaterThan(0);
+	});
+
 	test('a comment is checked, posted as a draft and acknowledged', async ({ page, request }) => {
 		await page.goto('/blog/post-1');
 		const comments = page.getByRole('region', { name: /Comments/ });

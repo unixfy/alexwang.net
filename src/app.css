@@ -33,7 +33,7 @@
 	include:
 		properties, svg, scrollbar, rootcolor, button, navbar, menu, badge, collapse, swap, toast,
 		alert, skeleton, kbd, input, textarea, fieldset, label, join, validator, loading, breadcrumbs,
-		tab;
+		tab, toggle;
 }
 
 @plugin 'daisyui/theme' {
