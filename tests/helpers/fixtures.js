@@ -46,7 +46,7 @@ export function body(words = 600) {
 			{
 				type: 'code',
 				data: {
-					code: `docker run --detach --name train ${'--env STATION=central '.repeat(8)}\n\techo done`
+					code: `docker run --detach --name train ${'--env STATION=central '.repeat(8)}\n\techo ${'arrived '.repeat(20)}`
 				}
 			},
 			{

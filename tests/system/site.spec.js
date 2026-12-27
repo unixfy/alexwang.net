@@ -133,6 +133,20 @@ test.describe('blog', () => {
 		await expect.poll(() => code.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
 		await expect(page).toHaveURL('/blog/post-2');
 
+		// the code has the block's full width, and scrolled to its end the first line clears the toggle
+		const { width, gap } = await code.evaluate((el) => {
+			el.scrollLeft = el.scrollWidth;
+			const line = document.createRange();
+			line.selectNodeContents(el);
+			const chip = /** @type {Element} */ (el.previousElementSibling).getBoundingClientRect();
+			return {
+				width: el.clientWidth - /** @type {Element} */ (el.parentElement).clientWidth,
+				gap: chip.left - line.getBoundingClientRect().right
+			};
+		});
+		expect(width).toBe(0);
+		expect(gap).toBeGreaterThanOrEqual(0);
+
 		await wrap.click();
 		await expect(wrap).toBeChecked();
 		expect(await overflow()).toBe(0);

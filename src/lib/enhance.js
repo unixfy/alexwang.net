@@ -32,7 +32,7 @@ export function foldLists(root, { keep = 8, over = 12 } = {}) {
 }
 
 /**
- * Give each code block with lines too long for it a "Wrap" toggle beside the code, and let the
+ * Give each code block with lines too long for it a "Wrap" toggle in its corner, and let the
  * keyboard scroll it. The toggle comes and goes as the block's width changes; a wrapped block always
  * keeps it.
  * @param {HTMLElement} root
@@ -50,6 +50,8 @@ export function wrapCode(root) {
 		const toggle = /** @type {HTMLInputElement} */ (label.lastElementChild);
 		updates.push(() => {
 			pre.classList.toggle('wrapped', toggle.checked);
+			// measured without the toggle, which adds room at the end of the lines
+			label.hidden = !toggle.checked;
 			const overflows = pre.scrollWidth > pre.clientWidth;
 			label.hidden = !toggle.checked && !overflows;
 			pre.tabIndex = overflows ? 0 : -1;
@@ -61,7 +63,6 @@ export function wrapCode(root) {
 		block.dataset.theme = 'line-night';
 		pre.replaceWith(block);
 		block.append(label, pre);
-		// not the pre: showing the toggle narrows it, which would set the observer off again
 		watch.observe(block);
 	}
 	update();
