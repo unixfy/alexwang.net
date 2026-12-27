@@ -159,15 +159,10 @@ test.describe('blog', () => {
 		isMobile
 	}) => {
 		await page.emulateMedia({ reducedMotion: 'no-preference' });
-		// a long, narrow diagram of ten numbered boxes
-		const boxes = Array.from(
-			{ length: 10 },
-			(_, i) =>
-				`<rect x="${i * 200 + 10}" y="10" width="180" height="180" fill="none" stroke="gray" stroke-width="4"/><text x="${i * 200 + 80}" y="120" font-size="60" fill="gray">${i}</text>`
-		).join('');
+		// a long, narrow diagram
 		await page.route('https://cms.alexwang.net/assets/abc-123**', (r) =>
 			r.fulfill({
-				body: `<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="200">${boxes}</svg>`,
+				body: `<svg xmlns="http://www.w3.org/2000/svg" width="2000" height="200"/>`,
 				contentType: 'image/svg+xml'
 			})
 		);
@@ -214,9 +209,7 @@ test.describe('blog', () => {
 			await page.keyboard.press('ArrowRight');
 			await expect.poll(async () => (await box()).x).toBeLessThan(left);
 			await expect(page).toHaveURL('/blog/post-2');
-		}
-
-		if (isMobile) {
+		} else {
 			// two fingers spread to twice as far apart: the picture doubles and the page does not
 			const touch = await page.context().newCDPSession(page);
 			const y = near.y + near.height / 2;

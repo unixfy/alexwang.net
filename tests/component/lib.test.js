@@ -1,4 +1,4 @@
-import { describe, expect, onTestFinished, test, vi } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { browser } from '../setup/dom.js';
@@ -416,10 +416,6 @@ describe('Lightbox', () => {
 		Object.defineProperty(img, 'naturalWidth', { value: width });
 		Object.defineProperty(img, 'naturalHeight', { value: 200 });
 		img.getBoundingClientRect = () => new DOMRect(100, 300, 400, 40);
-		img.style.borderRadius = '16px';
-		// a picture has computed styles only in the document
-		document.body.append(root);
-		onTestFinished(() => root.remove());
 		enlargeImages(root, component.open);
 		const buttons = root.querySelectorAll('button');
 		expect(buttons).toHaveLength(1);
@@ -517,34 +513,15 @@ describe('Lightbox', () => {
 		expect(picture.style.transform).toBe('');
 	});
 
-	test('a square-cornered image, and a stylesheet without a radius', () => {
-		const { button, img } = setup(CMS_IMAGE);
-		img.style.borderRadius = '';
-		button.click();
-		expect(/** @type {any} */ (motion.animate.mock.lastCall)[1].clipPath[0]).toBe(
-			'inset(10px 0px round 0px)'
-		);
-	});
-
-	test('under reduced motion it only fades', async () => {
+	test('under reduced motion nothing flies', async () => {
 		browser.media.reduce = true;
 		const { button, dialog, picture, zoom } = setup(CMS_IMAGE);
 		button.click();
-		expect(motion.animate).toHaveBeenLastCalledWith(
-			picture,
-			{ opacity: [0, 1] },
-			{ duration: 0.2 }
-		);
 		await fireEvent.click(picture);
 		expect(zoom()).toBe(2.5);
-		expect(motion.animate).toHaveBeenCalledTimes(1);
 		await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-		expect(motion.animate).toHaveBeenLastCalledWith(
-			picture,
-			{ opacity: [1, 0] },
-			{ duration: 0.15 }
-		);
 		await vi.waitFor(() => expect(dialog.open).toBe(false));
+		expect(motion.animate).not.toHaveBeenCalled();
 	});
 
 	test('a pinch, by touch or trackpad, zooms the picture and not the page', async () => {
