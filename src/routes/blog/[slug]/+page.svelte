@@ -7,9 +7,10 @@
 	import Comments from '#lib/Comments.svelte';
 	import RideRoute from '#lib/RideRoute.svelte';
 	import RideBar from '#lib/RideBar.svelte';
+	import Lightbox from '#lib/Lightbox.svelte';
 	import { asset } from '#lib/blog.js';
 	import { fullDate } from '#lib/date.js';
-	import { wrapCode } from '#lib/enhance.js';
+	import { enlargeImages, wrapCode } from '#lib/enhance.js';
 	import { rideKeys } from '#lib/keys.js';
 
 	let { data } = $props();
@@ -101,6 +102,9 @@
 
 	/** @type {HTMLElement} */
 	let body;
+	/** @type {Lightbox} */
+	let lightbox;
+	onMount(() => enlargeImages(body, lightbox.open));
 	onMount(() => wrapCode(body));
 
 	// arriving at the end of the line: the closing station's ring pulses once
@@ -281,6 +285,8 @@
 	{/if}
 </article>
 
+<Lightbox bind:this={lightbox} />
+
 <style>
 	/* One reading column: about 67 characters of Public Sans to a line. Vertical space comes in three
 	   sizes: 1.25em between paragraphs, up to 2.5rem around figures, more above a heading than below it. */
@@ -355,6 +361,17 @@
 		max-height: min(75vh, 46rem);
 		margin-inline: auto;
 		border-radius: 1rem;
+	}
+	.post-body :global(.post-figure button) {
+		display: block;
+		width: fit-content;
+		max-width: 100%;
+		margin-inline: auto;
+		border-radius: 1rem;
+		cursor: zoom-in;
+	}
+	.post-body :global(.post-figure.stretched button) {
+		width: 100%;
 	}
 	.post-body :global(.post-figure.stretched img) {
 		width: 100%;

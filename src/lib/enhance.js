@@ -68,3 +68,21 @@ export function wrapCode(root) {
 	update();
 	return () => watch.disconnect();
 }
+
+/**
+ * Make each figure's image a button that enlarges it.
+ * @param {HTMLElement} root
+ * @param {(img: HTMLImageElement) => void} open
+ */
+export function enlargeImages(root, open) {
+	for (const img of /** @type {NodeListOf<HTMLImageElement>} */ (
+		root.querySelectorAll('.post-figure img')
+	)) {
+		const button = document.createElement('button');
+		button.type = 'button';
+		button.setAttribute('aria-label', img.alt ? `Enlarge image: ${img.alt}` : 'Enlarge image');
+		button.addEventListener('click', () => open(img));
+		img.replaceWith(button);
+		button.append(img);
+	}
+}

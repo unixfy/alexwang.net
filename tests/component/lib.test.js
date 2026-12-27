@@ -26,6 +26,10 @@ import RideBar from '#lib/RideBar.svelte';
 import Network from '#lib/Network.svelte';
 import Tower from '#lib/Tower.svelte';
 import Navbar from '#lib/Navbar.svelte';
+import Lightbox from '#lib/Lightbox.svelte';
+import { enlargeImages } from '#lib/enhance.js';
+import { rideKeys } from '#lib/keys.js';
+import { goto } from '../helpers/app.svelte.js';
 
 const posts = [
 	{
@@ -372,5 +376,134 @@ describe('Navbar', () => {
 		expect(start).toHaveBeenCalledTimes(1);
 		// @ts-ignore
 		delete document.startViewTransition;
+	});
+});
+
+describe('Lightbox', () => {
+	const CMS_IMAGE = 'https://cms.alexwang.net/assets/a?format=webp&width=1600';
+
+	/** @param {string} src */
+	function setup(src, { alt = '', width = 1600 } = {}) {
+		// jsdom has no modal dialogs and lays nothing out
+		HTMLDialogElement.prototype.showModal = function () {
+			this.open = true;
+		};
+		HTMLDialogElement.prototype.close = function () {
+			this.open = false;
+		};
+		Element.prototype.scrollTo = /** @type {any} */ (vi.fn());
+		/** @type {HTMLImageElement[]} */
+		const loads = [];
+		vi.stubGlobal('Image', function () {
+			const img = document.createElement('img');
+			loads.push(img);
+			return img;
+		});
+		const { component } = render(Lightbox);
+		const root = document.createElement('div');
+		root.innerHTML = `<figure class="post-figure"><img src="${src}" alt="${alt}"></figure><img src="/x">`;
+		const img = /** @type {HTMLImageElement} */ (root.querySelector('img'));
+		Object.defineProperty(img, 'naturalWidth', { value: width });
+		Object.defineProperty(img, 'naturalHeight', { value: 200 });
+		enlargeImages(root, component.open);
+		const buttons = root.querySelectorAll('button');
+		expect(buttons).toHaveLength(1);
+		const dialog = /** @type {HTMLDialogElement} */ (document.querySelector('dialog'));
+		const picture = /** @type {HTMLImageElement} */ (dialog.querySelector('img'));
+		const zoom = () => Number(picture.style.getPropertyValue('--zoom'));
+		picture.getBoundingClientRect = () => new DOMRect(0, 0, 800 * zoom(), 100 * zoom());
+		const view = /** @type {HTMLElement} */ (picture.parentElement);
+		return { button: buttons[0], dialog, picture, view, zoom, loads };
+	}
+
+	test('opens with the page’s copy, then shows the full-size one', async () => {
+		const { button, dialog, picture, loads } = setup(CMS_IMAGE, { alt: 'A map' });
+		expect(button).toHaveAttribute('aria-label', 'Enlarge image: A map');
+		button.click();
+		await tick();
+		expect(dialog.open).toBe(true);
+		expect(picture.src).toBe(CMS_IMAGE);
+		expect(picture.alt).toBe('A map');
+		loads[0].onload?.(new Event('load'));
+		await tick();
+		expect(picture.src).toBe('https://cms.alexwang.net/assets/a?format=webp');
+		// a second, late answer changes nothing
+		loads[0].src = 'https://cms.alexwang.net/late';
+		loads[0].onload?.(new Event('load'));
+		await tick();
+		expect(picture.src).toBe('https://cms.alexwang.net/assets/a?format=webp');
+	});
+
+	test('an image from elsewhere is used as it is; one that did not load stays shut', () => {
+		const elsewhere = setup('https://elsewhere.example/i.png');
+		expect(elsewhere.button).toHaveAttribute('aria-label', 'Enlarge image');
+		elsewhere.button.click();
+		expect(elsewhere.dialog.open).toBe(true);
+		expect(elsewhere.loads).toHaveLength(0);
+		elsewhere.dialog.remove();
+
+		const broken = setup(CMS_IMAGE, { width: 0 });
+		broken.button.click();
+		expect(broken.dialog.open).toBe(false);
+	});
+
+	test('a click zooms at that spot and back; the buttons step within limits', async () => {
+		const { button, dialog, picture, view, zoom } = setup(CMS_IMAGE);
+		button.click();
+		await fireEvent.click(picture, { clientX: 400, clientY: 50 });
+		await tick();
+		expect(zoom()).toBe(2.5);
+		// 400 across is now 1000 across: scrolled so it stays under the pointer
+		expect(view.scrollLeft).toBe(600);
+		expect(view.scrollTop).toBe(75);
+		await fireEvent.click(picture);
+		expect(zoom()).toBe(1);
+
+		await fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+		expect(zoom()).toBe(1);
+		for (let i = 0; i < 6; i++)
+			await fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+		expect(zoom()).toBe(8);
+
+		await fireEvent.click(view);
+		expect(dialog.open).toBe(false);
+		button.click();
+		await fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+		expect(dialog.open).toBe(false);
+	});
+
+	test('a mouse drags the picture without zooming it; other pointers scroll natively', async () => {
+		const { button, picture, view, zoom } = setup(CMS_IMAGE);
+		button.click();
+		const send = (/** @type {string} */ type, /** @type {any} */ init) =>
+			fireEvent(
+				picture,
+				Object.assign(new MouseEvent(type, { bubbles: true, ...init }), {
+					pointerType: init.pointerType ?? 'mouse'
+				})
+			);
+		await send('pointerdown', { clientX: 100, clientY: 50, buttons: 1 });
+		await send('pointermove', { clientX: 50, clientY: 50, buttons: 1, pointerType: 'touch' });
+		await send('pointermove', { clientX: 50, clientY: 50, buttons: 0 });
+		await send('pointermove', { clientX: 98, clientY: 50, buttons: 1 });
+		expect(view.scrollTo).not.toHaveBeenCalled();
+		await send('pointermove', { clientX: 60, clientY: 40, buttons: 1 });
+		expect(view.scrollTo).toHaveBeenLastCalledWith(40, 10);
+		await fireEvent.click(picture);
+		expect(zoom()).toBe(1);
+	});
+
+	test('← and → do not leave the post while it is open', () => {
+		const { button, dialog } = setup(CMS_IMAGE);
+		const onKey = rideKeys(
+			() => '/back',
+			() => '/on'
+		);
+		button.click();
+		onKey(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+		expect(goto).not.toHaveBeenCalled();
+		dialog.close();
+		onKey(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+		expect(goto).toHaveBeenCalledWith('/on');
 	});
 });
